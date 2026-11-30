@@ -55,6 +55,7 @@ function speak(text: string) {
   } catch { toast('읽어 주기를 할 수 없어요.'); }
 }
 function toast(msg: string, mood: 'ok' | 'no' | '' = '') {
+  document.querySelectorAll('.toast').forEach(t => t.remove()); // 앞 알림은 지우고 새 알림만(겹침 방지)
   const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status');
   const face = mood === 'ok' || /맞았|잘 |담았|적었|복사|받았/.test(msg) ? 'bbo-cheer.png' : 'bbo-think.png';
   el.innerHTML = `${img(face, 'toast-bbo')}<span></span>`; el.querySelector('span')!.textContent = msg;
@@ -525,7 +526,7 @@ async function playGame(kind: string) {
   return playHub();
 }
 const gameHead = (title: string, _code: string, bubble: string, pose = 'bbo-think.png') => `<div class="hunt-head"><span class="ribbon small">${title}</span></div><div class="hunt-bbo">${img(pose, 'hunt-bbo-art')}<p class="bubble">${bubble}</p></div>`;
-const shake = (b: Element) => { b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 400); };
+const shake = (b: Element) => { b.classList.remove('wrong'); void (b as HTMLElement).offsetWidth; b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 1200); };
 
 // 낱말 바구니: 카드를 고르고 바구니를 누른다(끌어 놓기 없이 누르기만으로 — 태블릿·휴대폰에서도 쉽게).
 function sortGame(textbook = false) {
@@ -585,24 +586,24 @@ function pairGame(kind: 's' | 'a') {
   const pairs = pickPairRound(pairsCache!, kind, 4);
   const lefts = pairs.map(p => p[0]); let rights = shuffle(pairs.map(p => p[1]));
   for (let t = 0; t < 20 && rights.some((r, i) => pairs[i][1] === r); t++) rights = shuffle(rights);
-  const matched = new Set<string>(); let picked: string | null = null;
+  const matched = new Set<string>(); let picked: string | null = null, justNow = '', misses = 0;
   const name = kind === 'a' ? '반대말' : '비슷한말';
   const draw = () => {
-    const col = (list: string[], side: string) => list.map(w => { const i = pairs.findIndex(p => p[0] === w || p[1] === w); return `<button class="word-chip${matched.has(w) ? ' matched pc-' + i : ''}${picked === w ? ' on' : ''}" data-${side}="${esc(w)}" ${matched.has(w) ? 'disabled' : ''}>${esc(bare(w))}</button>`; }).join('');
+    const col = (list: string[], side: string) => list.map(w => { const i = pairs.findIndex(p => p[0] === w || p[1] === w); return `<button class="word-chip${matched.has(w) ? ' matched pc-' + i + (w === justNow ? ' just' : '') : ''}${picked === w ? ' on' : ''}" data-${side}="${esc(w)}" ${matched.has(w) ? 'disabled' : ''}>${matched.has(w) ? `<span class="pair-no" aria-label="짝 ${i + 1}">✓ 짝 ${i + 1}</span>` : ''}${esc(bare(w))}</button>`; }).join('');
     const full = matched.size === pairs.length * 2;
     frame({mode: 'play-pair',
       left: gameHead(`${name} 짝 찾기`, '[4국04-01]', kind === 'a' ? '뜻이 <b>반대</b>인 낱말끼리<br>짝을 지어 줘!' : '뜻이 <b>비슷한</b> 낱말끼리<br>짝을 지어 줘!', 'bbo-read.png') +
         `<p class="tip-text">${img('ic-leaf.png', 'leaf')}왼쪽 낱말을 누르고, 짝이 되는 오른쪽 낱말을 눌러요. 짝 낱말은 사전의 ‘${name}’ 칸에 실려 있어요.</p>
         <a class="big-button cream" href="#play/pair-${kind === 'a' ? 's' : 'a'}">${kind === 'a' ? '비슷한말' : '반대말'} 짝 찾기로 바꾸기</a>`,
-      right: `<div class="pair-board"><div class="pair-col">${col(lefts, 'l')}</div><div class="pair-col">${col(rights, 'r')}</div></div>
+      right: `<p class="pair-score"><span class="ok">✓ 맞힌 짝 <b>${matched.size / 2}</b> / ${pairs.length}</span><span class="no">✗ 다시 생각 <b>${misses}</b>번</span></p><div class="pair-board"><div class="pair-col">${col(lefts, 'l')}</div><div class="pair-col">${col(rights, 'r')}</div></div>
         ${full ? `<ul class="pair-list">${pairs.map(p => `<li><b>${esc(p[0])}</b> ${kind === 'a' ? '↔' : '≈'} <b>${esc(p[1])}</b></li>`).join('')}</ul>` + gameDone('pair-' + kind, pairs.flatMap(p => [p[0], p[1]])) : ''}`});
     wireAgain();
-    app.querySelectorAll<HTMLButtonElement>('[data-l]').forEach(b => b.onclick = () => { chime(); picked = b.dataset.l!; draw(); });
+    app.querySelectorAll<HTMLButtonElement>('[data-l]').forEach(b => b.onclick = () => { chime(); picked = b.dataset.l!; justNow = ''; draw(); });
     app.querySelectorAll<HTMLButtonElement>('[data-r]').forEach(b => b.onclick = () => {
       if (!picked) return toast('먼저 왼쪽 낱말을 골라요.');
       const w = b.dataset.r!;
-      if (pairs.some(p => p[0] === picked && p[1] === w)) { matched.add(picked); matched.add(w); picked = null; chime('ok'); draw(); return; }
-      chime('no'); shake(b); toast(kind === 'a' ? `‘${bare(picked)}’와 거꾸로인 뜻을 찾아봐요. ‘${bare(w)}’는 아니에요.` : `‘${bare(picked)}’와 뜻이 거의 같은 말을 찾아봐요. ‘${bare(w)}’는 아니에요.`);
+      if (pairs.some(p => p[0] === picked && p[1] === w)) { matched.add(picked); matched.add(w); justNow = w; picked = null; chime('ok'); draw(); toast('딩동댕! 짝을 찾았어요.', 'ok'); return; }
+      misses++; chime('no'); shake(b); const lb = [...app.querySelectorAll<HTMLButtonElement>('[data-l]')].find(x => x.dataset.l === picked); if (lb) shake(lb); app.querySelector('.pair-score .no b')!.textContent = String(misses); toast(kind === 'a' ? `‘${bare(picked)}’와 거꾸로인 뜻을 찾아봐요. ‘${bare(w)}’는 아니에요.` : `‘${bare(picked)}’와 뜻이 거의 같은 말을 찾아봐요. ‘${bare(w)}’는 아니에요.`);
     });
   };
   draw();
