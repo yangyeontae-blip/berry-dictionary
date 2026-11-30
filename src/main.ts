@@ -1,7 +1,8 @@
 import './style.css';
 import {Dictionary, KIND, RELATION, LEVEL, GRADE_NAME, LANGS, type Entry, type Row} from './dict';
-import {BASIC_CHO, CHO, JUNG, JONG, split, join, bare, firstLetterSteps} from './hangul';
-import {loadState, saveState, inPouch, togglePouch, stampFound, encodeList, decodeList, daySeed, type Saved} from './store';
+import {BASIC_CHO, CHO, JUNG, JONG, split, join, bare, firstLetterSteps, isInitialQuery} from './hangul';
+import {suggestAll, looseKey} from './spell';
+import {loadState, saveState, inPouch, togglePouch, stampFound, encodeList, decodeList, daySeed, type Saved, addRecent} from './store';
 import {pickHuntTargets, findChangedForm, type HuntTarget} from './hunt';
 import qrcode from 'qrcode-generator';
 import {BASKETS, basketOf, pickSortRound, pickOrderRound, pickPairRound, pickHonorRound, shuffle, type BasketKey, type Pair} from './games';
@@ -101,17 +102,22 @@ function wireSearch() {
   const render = () => {
     const q = input.value.trim();
     if (!q) { box.hidden = true; box.innerHTML = ''; return; }
-    const rows = dict.search(q, 30), hints = dict.has(q) ? [] : dict.baseForms(q);
+    const rows = dict.search(q, 30);
+    let hints = dict.has(q) ? [] : dict.baseForms(q);
+    let sugg = dict.has(q) || isInitialQuery(q) ? [] : suggestAll(q, dict.rows, dict.has);
+    // 소리가 똑같은 사전 낱말이 있으면(구지 → 굳이) 철자 도우미를 먼저, 아니면 기본형 도우미를 먼저
+    if (sugg.length && looseKey(sugg[0]) === looseKey(q)) hints = []; else if (hints.length) sugg = [];
     box.hidden = false;
-    box.innerHTML = (hints.length ? `<div class="hint-card">${img('bbo-think.png', 'hint-bbo')}<p><b>‘${esc(q)}’</b>는 모양이 바뀐 말이에요. 사전에는 <b>기본형</b>(‘-다’로 끝나는 처음 모양)으로 실려 있어요.</p><div class="hint-words">${hints.map(h => `<button data-go="${esc(h)}">${esc(h)}</button>`).join('')}</div></div>` : '')
-      + (rows.length ? `<ol class="result-list">${rows.map(rowItem).join('')}</ol>` : (hints.length ? '' : `<p class="empty">${img('bbo-think.png', 'empty-bbo')}<span>‘${esc(q)}’는 아직 사전에서 못 찾았어요.<br>글자를 다시 살펴볼까요?</span></p><button class="big-button cream" data-big hidden>${img('ic-book.png', 'btn-icon')}더 큰 사전에서 찾아보기</button><div class="big-dict" hidden></div>`));
+    box.innerHTML = (sugg.length ? `<div class="hint-card spell-card">${img('bbo-think.png', 'hint-bbo')}<p><b>혹시 이 낱말을 찾았나요?</b> 소리 나는 대로 쓰거나 받침·모음(ㅐ/ㅔ)을 헷갈리기 쉬워요.</p><div class="hint-words">${sugg.map(h => `<button data-go="${esc(h)}">${esc(h)}</button>`).join('')}</div></div>` : '')
+      + (hints.length ? `<div class="hint-card">${img('bbo-think.png', 'hint-bbo')}<p><b>‘${esc(q)}’</b>는 모양이 바뀐 말이에요. 사전에는 <b>기본형</b>(‘-다’로 끝나는 처음 모양)으로 실려 있어요.</p><div class="hint-words">${hints.map(h => `<button data-go="${esc(h)}">${esc(h)}</button>`).join('')}</div></div>` : '')
+      + (rows.length ? `<ol class="result-list">${rows.map(rowItem).join('')}</ol>` : (hints.length || sugg.length ? '' : `<p class="empty">${img('bbo-think.png', 'empty-bbo')}<span>‘${esc(q)}’는 아직 사전에서 못 찾았어요.<br>글자를 다시 살펴볼까요?</span></p><button class="big-button cream" data-big hidden>${img('ic-book.png', 'btn-icon')}더 큰 사전에서 찾아보기</button><div class="big-dict" hidden></div>`));
     bigOn().then(on => { const b = box.querySelector<HTMLButtonElement>('[data-big]'); if (b && on) b.hidden = false; });
     box.querySelector<HTMLButtonElement>('[data-big]')?.addEventListener('click', e => bigDict(q, e.currentTarget as HTMLButtonElement));
     box.querySelectorAll<HTMLButtonElement>('[data-go]').forEach(b => b.onclick = () => { input.value = b.dataset.go!; render(); goFirst(b.dataset.go!); });
   };
   let timer = 0;
   input.oninput = () => { clearTimeout(timer); timer = window.setTimeout(render, 120); };
-  form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (!q) return; const exact = dict.same(q); if (exact.length) return goFirst(q); const r = dict.search(q, 1); if (r.length && !dict.baseForms(q).length) location.hash = 'w/' + r[0].k; else render(); };
+  form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (!q) return; const exact = dict.same(q); if (exact.length) return goFirst(q); const r = dict.search(q, 1); const sg = suggestAll(q, dict.rows, dict.has); if (r.length && !(sg.length && looseKey(sg[0]) === looseKey(q)) && !dict.baseForms(q).length && (bare(r[0].w).startsWith(q) || !sg.length)) location.hash = 'w/' + r[0].k; else render(); };
   if (input.value) render();
 }
 /** 같은 모양 낱말 중 아이가 찾는 낱말을 먼저: 접사·어미(배⁰, 손⁰)보다 쉬운 등급의 보통 낱말을 앞에 둔다. */
@@ -128,6 +134,7 @@ async function home() {
   frame({mode: 'home', left: `
     <div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}가다</span><span>하늘${img('ic-leaf.png', 'leaf flip')}</span></div>
     ${searchBox()}
+    ${state.recent.filter(k => dict.rows[k]).length ? `<div class="recent"><span class="recent-label">최근 찾은 낱말</span>${state.recent.filter(k => dict.rows[k]).slice(0, 4).map(k => `<a class="recent-word" href="#w/${k}">${esc(bare(dict.rows[k].w))}</a>`).join('')}</div>` : ''}
     ${e ? `<a class="today" href="#w/${today.k}"><span class="ribbon">${img('ic-flower.png', 'ribbon-flower')}오늘의 낱말${img('ic-flower.png', 'ribbon-flower')}</span><strong>${esc(bare(e.w))}</strong><span class="kind kind-${kindOf(e.p).color}">${esc(kindOf(e.p).kid)}</span><p>${esc(e.s[0].d)}</p>${img('bbo-read.png', 'today-bbo')}</a>` : ''}
     <a class="big-button leaf" href="#hunt">${img('ic-hunt.png', 'btn-icon')}사전 찾기 놀이 <span aria-hidden="true">▸</span></a>
     <a class="big-button cream wide" href="#book">${img('ic-book.png', 'btn-icon')}종이 사전처럼 넘겨 보기 <span aria-hidden="true">▸</span></a>
@@ -138,10 +145,11 @@ async function home() {
     <a class="pouch-card" href="#pouch">${img('ic-pouch.png', 'pouch-art')}<span class="pill">낱말 주머니</span><span class="pill count">${state.pouch.length}개</span></a>
     <div class="tip-row">
       <button class="tip" data-try="먹었어요">${img('ic-leaf.png', 'leaf')}먹었어요 → 먹다</button>
+      <button class="tip" data-try="구지">${img('ic-leaf.png', 'leaf')}구지 → 굳이</button>
       <div class="stamps" aria-label="찾은 낱말 도장 ${state.stamps}개">${img('ic-leaf.png', 'leaf')}낱말 도장 ${stamps}<b>${state.stamps}</b></div>
     </div>`});
   wireSearch();
-  app.querySelector<HTMLButtonElement>('[data-try]')!.onclick = () => { const i = app.querySelector<HTMLInputElement>('#q')!; i.value = '먹었어요'; i.dispatchEvent(new Event('input')); i.focus(); };
+  app.querySelectorAll<HTMLButtonElement>('[data-try]').forEach(b => b.onclick = () => { const i = app.querySelector<HTMLInputElement>('#q')!; i.value = b.dataset.try!; i.dispatchEvent(new Event('input')); i.focus(); });
 }
 
 // ── 낱말 쪽 ──
@@ -164,6 +172,15 @@ function highlight(text: string, word: string) {
   if (stem.length < 1) return t;
   const re = new RegExp('(' + esc(stem).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[가-힣]*)', 'g');
   return t.replace(re, '<mark>$1</mark>');
+}
+/** 뜻·예문 속 낱말을 눌러 바로 찾게 어절마다 감싼다(보고 있는 낱말은 <mark>). */
+function tapText(text: string, word: string) {
+  const stem = bare(word).replace(/다$/, '');
+  return text.split(/(\s+)/).map(tok => {
+    if (!tok.trim()) return tok;
+    if (stem && tok.includes(stem)) return highlight(tok, word);
+    return /[가-힣]/.test(tok) ? `<span class="dw" role="button" tabindex="0" data-t="${esc(tok)}">${esc(tok)}</span>` : esc(tok);
+  }).join('');
 }
 /** 국어사전에서 얻는 정보 5가지(국어활동 75쪽, [4국04-02] 해설): 표기·발음·낱말 종류·뜻·쓰임(예문). */
 function infoStrip(e: Entry) {
@@ -196,7 +213,8 @@ function wordCard(e: Entry, k: number, same: {k: number; n: number; d: string}[]
     </div>
     <div class="meanings">
       <div class="my-guess" hidden></div>
-      <ol class="senses">${e.s.map((s, i) => `<li><span class="sense-no">${i + 1}</span><div><p class="def">${esc(s.d)}<button class="speak mini" data-say="${esc(s.d)}" aria-label="뜻 읽어 주기">${img('ic-speaker.png', 'speak-icon')}</button></p>${s.x ? s.x.slice(0, 2).map(x => `<p class="ex"><span class="ex-tag">예문</span><span>${highlight(x, e.w)}</span></p>`).join('') : ''}${s.t ? `<p class="ex talk"><span class="ex-tag">대화</span><span>${s.t.map(t => highlight(t, e.w)).join('<br>')}</span></p>` : ''}${rels(s)}</div></li>`).join('')}</ol>
+      <p class="dw-tip">${img('ic-leaf.png', 'leaf')}뜻이나 예문 속 모르는 낱말을 누르면 바로 찾아 줘요.</p>
+      <ol class="senses">${e.s.map((s, i) => `<li><span class="sense-no">${i + 1}</span><div><p class="def">${tapText(s.d, e.w)}<button class="speak mini" data-say="${esc(s.d)}" aria-label="뜻 읽어 주기">${img('ic-speaker.png', 'speak-icon')}</button></p>${s.x ? s.x.slice(0, 2).map(x => `<p class="ex"><span class="ex-tag">예문</span><span>${tapText(x, e.w)}</span></p>`).join('') : ''}${s.t ? `<p class="ex talk"><span class="ex-tag">대화</span><span>${s.t.map(t => highlight(t, e.w)).join('<br>')}</span></p>` : ''}${rels(s)}</div></li>`).join('')}</ol>
     </div>
     <div class="card-actions">
       <button class="big-button berry" data-pouch aria-pressed="${saved}">${img('ic-stamp.png', 'btn-icon')}${saved ? '주머니에 담았어요' : '주머니에 담기'}</button>
@@ -209,6 +227,27 @@ function wordCard(e: Entry, k: number, same: {k: number; n: number; d: string}[]
     ${e.a ? `<p class="note">${esc(e.a)}</p>` : ''}
   </article>`;
 }
+/** 뜻 속 낱말 누르기: 작은 낱말 카드를 그 뜻 아래에 띄운다(사전으로 사전 읽기). */
+function wireTapWords() {
+  const box = app.querySelector<HTMLElement>('.senses'); if (!box) return;
+  const open = async (el: HTMLElement) => {
+    box.querySelector('.dw-pop')?.remove(); box.querySelectorAll('.dw.on').forEach(x => x.classList.remove('on'));
+    const tok = el.dataset.t!, hit = lookupToken(tok), word = tok.replace(/[^가-힣]/g, '');
+    const li = (el.closest('.senses > li')!.querySelector<HTMLElement>(':scope > div') ?? el.closest('li')!); el.classList.add('on');
+    if (!hit) { chime('no'); li.insertAdjacentHTML('beforeend', `<div class="dw-pop"><p>‘${esc(word)}’는 이 사전에서 못 찾았어요. 앞뒤 낱말과 함께 뜻을 짐작해 봐요.</p><button class="dw-close" aria-label="닫기">✕</button></div>`); }
+    else {
+      const r = mainRow(hit.base)!, en = await dict.entry(r.k).catch(() => null), kind = kindOf(r.p);
+      chime('pop');
+      li.insertAdjacentHTML('beforeend', `<div class="dw-pop">${hit.base !== word ? `<p class="dw-how">${hit.base.endsWith('다') && hit.how === 'base' ? `‘${esc(word)}’의 기본형은 <b>${esc(hit.base)}</b>` : `‘${esc(word)}’는 사전에 <b>${esc(hit.base)}</b>(으)로 실려 있어요`}</p>` : ''}<p class="dw-head"><b>${esc(bare(r.w))}</b><span class="kind kind-${kind.color}">${esc(kind.kid)}</span><button class="speak mini" data-say="${esc(bare(r.w))}" aria-label="소리 듣기">${img('ic-speaker.png', 'speak-icon')}</button></p><p class="dw-def">${esc(en?.s[0]?.d ?? '')}</p>${dict.same(hit.base).length > 1 ? `<p class="dw-same">모양이 같은 낱말이 ${dict.same(hit.base).length}개 있어요. 글에 맞는 뜻인지 살펴봐요.</p>` : ''}<div class="dw-actions"><a class="big-button cream" href="#w/${r.k}">이 낱말 자세히 보기 ▸</a></div><button class="dw-close" aria-label="닫기">✕</button></div>`);
+    }
+    const pop = li.querySelector<HTMLElement>('.dw-pop')!;
+    pop.querySelector<HTMLButtonElement>('.dw-close')!.onclick = () => { pop.remove(); el.classList.remove('on'); };
+    pop.querySelector<HTMLButtonElement>('[data-say]')?.addEventListener('click', ev => speak((ev.currentTarget as HTMLElement).dataset.say!));
+    pop.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+  };
+  box.addEventListener('click', ev => { const el = (ev.target as HTMLElement).closest<HTMLElement>('.dw'); if (el) open(el); });
+  box.addEventListener('keydown', ev => { const el = (ev.target as HTMLElement).closest<HTMLElement>('.dw'); if (el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(el); } });
+}
 function wireCard(e: Entry, k: number) {
   wireSentence(e, k);
   if (state.lang) showTranslation(k);
@@ -216,6 +255,7 @@ function wireCard(e: Entry, k: number) {
   if (big) { bigOn().then(on => { big.hidden = !on; }); big.onclick = () => bigDict(bare(e.w), big); }
   app.querySelector<HTMLElement>('[data-info-say]')?.addEventListener('click', () => speak(bare(e.w)));
   app.querySelectorAll<HTMLButtonElement>('[data-say]').forEach(b => b.onclick = () => speak(b.dataset.say!));
+  wireTapWords();
   app.querySelectorAll<HTMLButtonElement>('.rel-word').forEach(b => b.onclick = () => { const s = dict.same(b.dataset.go!); if (s.length) { chime(); location.hash = 'w/' + s[0].k; } else toast('‘' + b.dataset.go + '’는 이 사전에 없어요.'); });
   const pouch = app.querySelector<HTMLButtonElement>('[data-pouch]')!;
   pouch.onclick = () => { const added = togglePouch(state, {w: e.w, n: e.n, k, at: Date.now()}); save(); chime(added ? 'ok' : 'pop'); if (added) toast('낱말 공책에 담았어요!', 'ok'); route(); };
@@ -244,6 +284,7 @@ function wireCard(e: Entry, k: number) {
 async function wordPage(k: number) {
   if (!(k >= 0 && k < dict.rows.length)) return home();
   const e = await dict.entry(k);
+  addRecent(state, k); save();
   const sameRows = dict.same(e.w);
   const same = sameRows.length > 1 ? await Promise.all(sameRows.slice(0, 6).map(async r => ({k: r.k, n: r.n, d: (await dict.entry(r.k).catch(() => null))?.s[0]?.d ?? ''}))) : [];
   const size = 10, {rows, start} = pageList(k, size), [g1, g2] = guideOf(rows);

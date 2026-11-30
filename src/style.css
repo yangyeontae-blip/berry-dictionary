@@ -632,3 +632,20 @@ html[data-contrast="on"] :focus-visible{outline:4px solid #ffbf00;outline-offset
 @media (min-width:981px){.scene[data-mode=play-open] .paper-word{grid-template-columns:auto auto minmax(0,1fr);align-items:center;padding:2px 8px}.scene[data-mode=play-open] .paper-def{grid-column:auto}}
 .big-button{max-width:100%;text-align:center;line-height:1.25}
 @media (max-width:600px){.big-button,.page-left>.big-button,.page-right>.big-button,.t-card .big-button{white-space:normal}.scene[data-mode=team] .next-row .big-button,.open-head .next-row .big-button{min-width:min(100%,max-content)}}
+
+/* ── 뜻 속 낱말 누르기 ── */
+.dw{cursor:pointer;border-radius:6px;text-decoration:underline dotted #d8bf8c;text-underline-offset:4px;text-decoration-thickness:1.5px}
+.dw:hover,.dw:focus-visible,.dw.on{background:#fff0b8;outline:none}
+.dw-tip{display:flex;align-items:center;gap:4px;margin:4px 0 2px;font-size:14px;color:var(--ink-soft)}
+.dw-pop{position:relative;margin:10px 0 4px;padding:12px 44px 12px 16px;border-radius:16px;background:#fffdf5;border:3px solid #f0c64d;box-shadow:0 4px 0 #e8b86755;animation:pop .2s ease-out}
+.dw-pop p{margin:0 0 6px;font-size:16px;line-height:1.5;font-weight:500}
+.dw-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.dw-head b{font:700 22px var(--brand);white-space:nowrap}
+.dw-same{font-size:14px!important;color:var(--berry-dark)}
+.dw-how{color:var(--leaf-dark)}
+.dw-actions .big-button{min-height:44px;font-size:16px;padding:6px 16px}
+.dw-close{position:absolute;top:8px;right:8px;width:32px;height:32px;border-radius:50%;border:2px solid #ecd3a3;background:#fff;font:700 14px var(--brand);cursor:pointer}
+.spell-card{border-color:var(--leaf)}
+.recent{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0}
+.recent-label{font:700 14px var(--brand);color:var(--ink-soft);margin-right:2px}
+.recent-word{padding:4px 12px;border-radius:999px;background:#fff;border:2px solid #ecd3a3;font:700 16px var(--brand);color:var(--ink);text-decoration:none}
+.recent-word:hover{background:#fff3d6}
