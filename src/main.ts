@@ -1,5 +1,5 @@
 import './style.css';
-import {API, onlineSearch} from './online';
+import {API, filterOnlineItems, onlineSearch} from './online';
 import {Dictionary, KIND, RELATION, LEVEL, GRADE_NAME, LANGS, type Entry, type Row} from './dict';
 import {BASIC_CHO, CHO, JUNG, JONG, split, join, bare, firstLetterSteps, isInitialQuery} from './hangul';
 import {suggestAll, looseKey} from './spell';
@@ -152,10 +152,10 @@ async function home() {
     </div>`});
   wireSearch();
   const card = app.querySelector<HTMLElement>('.today');
-  if (e && card) void onlineSearch(bare(e.w)).then(items => {
+  if (e && card) void onlineSearch(bare(e.w), dict.same(e.w)).then(items => {
     const matches = items.filter(it => bare(it.w) === bare(e.w) && (!it.p || it.p === e.p));
     const match = matches.find(it => it.n === e.n) ?? matches[0];
-    if (!match) throw new Error('no matching sense');
+    if (!match) return;
     if (!card.isConnected) return;
     card.querySelector('.today-def')!.textContent = match.d;
     card.querySelector('.today-source')!.textContent = '출처 · 국립국어원 표준국어대사전 API';
@@ -646,10 +646,13 @@ function honorGame() {
 
 // ── 더 큰 사전(표준국어대사전): 한국어기초사전에 없는 낱말. 키는 Cloudflare 서버에만 있고 브라우저에는 오지 않는다. ──
 async function searchOnline(q: string, out: HTMLElement) {
+  const localEntries = dict.same(q);
+  out.hidden = false;
   out.innerHTML = '<p class="source">국립국어원 온라인 사전에서 찾는 중…</p>';
   try {
-    const items = await onlineSearch(q);
+    const items = await onlineSearch(q, localEntries);
     if (!out.isConnected) return;
+    if (!items.length && localEntries.length) { out.hidden = true; out.innerHTML = ''; return; }
     out.innerHTML = `<p class="source">출처 · 국립국어원 표준국어대사전 API</p>` + (items.length ? `<ol class="senses">${items.map(it => {
       const local = dict.same(it.w).find(r => r.n === it.n);
       return `<li><div><p class="def">${esc(it.w)} <span class="pos">${esc(it.p)}</span></p><p>${esc(it.d)}</p>${local ? `<a class="more-btn" href="#w/${local.k}">낱말 보기</a>` : it.i && /^\d+$/.test(it.i) ? `<a class="more-btn" href="https://kdict.korean.go.kr/standard/search/searchView.do?word_no=${it.i}" target="_blank" rel="noopener">사전 원문 보기</a>` : ''}</div></li>`;
@@ -670,7 +673,9 @@ async function bigDict(q: string, btn: HTMLButtonElement) {
     const body = await res.json() as {off?: boolean; error?: string; items?: {w: string; n: number; p: string; d: string; i?: string}[]};
     if (body.error) throw new Error('dictionary unavailable');
     if (body.off) { out.innerHTML = `<p class="tip-text">${img('bbo-sleep.png', 'hint-bbo')}더 큰 사전 연결은 아직 준비 중이에요. 선생님께 여쭤봐요!</p>`; return; }
-    const items = body.items ?? [];
+    const localEntries = dict.same(q);
+    const items = filterOnlineItems(body.items ?? [], localEntries);
+    if (!items.length && localEntries.length) { out.hidden = true; out.innerHTML = ''; btn.hidden = true; return; }
     out.innerHTML = items.length ? `<div class="big-card"><span class="ribbon small">표준국어대사전에서 찾았어요</span><ol class="senses">${items.map((it, i) => `<li><span class="sense-no">${i + 1}</span><div><p class="def"><b>${esc(it.w)}${it.n ? `<sup>${it.n}</sup>` : ''}</b> <span class="pos">${esc(it.p)}</span></p><p class="def">${esc(it.d)}</p>${it.i && items.findIndex(x => x.i === it.i) === i ? `<button class="more-btn" data-std-id="${esc(it.i)}">발음·예문·비슷한말 더 보기 ▾</button><div class="std-detail" hidden></div>` : ''}</div></li>`).join('')}</ol><p class="note">뜻 풀이: <a href="https://stdict.korean.go.kr" target="_blank" rel="noopener">표준국어대사전</a>(국립국어원). 어른용 사전이라 어려운 말이 나올 수 있어요.</p></div>`
       : `<p class="tip-text">${img('bbo-think.png', 'hint-bbo')}큰 사전에도 ‘${esc(q)}’는 없어요. 띄어쓰기나 글자를 살펴봐요.</p>`;
     out.querySelectorAll<HTMLButtonElement>('[data-std-id]').forEach(b => b.onclick = () => stdDetail(b.dataset.stdId!, b));
@@ -685,9 +690,11 @@ async function stdDetail(id: string, btn: HTMLButtonElement) {
   box.hidden = false; btn.textContent = '접기 ▴'; box.innerHTML = '<p class="tip-text">펼치는 중…</p>';
   try {
     const w = await fetch(`${API}/api/stdict?id=${encodeURIComponent(id)}`).then(r => r.ok ? r.json() : Promise.reject()) as StdWord;
+    const senses = filterOnlineItems(w.senses.map(s => ({...s, p: s.pos, d: s.definition})), dict.same(w.word));
+    if (!senses.length) { box.hidden = true; box.innerHTML = ''; btn.hidden = true; return; }
     const pr = (w.pronunciation ?? []).filter(Boolean).map(x => x.replace(/ː/g, ':'));
     box.innerHTML = `<p class="std-line">${pr.length ? `<span class="info-chip">발음 [${esc(pr.join('/'))}]</span>${pr[0].replace(/:/g, '') !== bare(w.word) ? '<em>쓰는 것과 읽는 소리가 달라요!</em>' : ''}` : ''}${w.wordType ? `<span class="info-chip">${esc(w.wordType)}</span>` : ''}</p>
-      ${w.senses.slice(0, 4).map((s, j) => `<div class="std-sense"><b>${j + 1}</b> ${esc(s.definition)}${s.examples.slice(0, 2).map(x => `<p class="ex"><span class="ex-tag">예문</span><span>${esc(x)}</span></p>`).join('')}${s.related?.length ? `<div class="rel"><span class="rel-label">함께 보기</span>${s.related.map(r => `<button class="rel-word" data-go="${esc(r.word)}">${esc(r.word)}</button>`).join('')}</div>` : ''}</div>`).join('')}`;
+      ${senses.map((s, j) => `<div class="std-sense"><b>${j + 1}</b> ${esc(s.definition)}${s.examples.slice(0, 2).map(x => `<p class="ex"><span class="ex-tag">예문</span><span>${esc(x)}</span></p>`).join('')}${s.related?.length ? `<div class="rel"><span class="rel-label">함께 보기</span>${s.related.map(r => `<button class="rel-word" data-go="${esc(r.word)}">${esc(r.word)}</button>`).join('')}</div>` : ''}</div>`).join('')}`;
     box.querySelectorAll<HTMLButtonElement>('.rel-word').forEach(b => b.onclick = () => { const s = dict.same(b.dataset.go!); if (s.length) { chime(); location.hash = 'w/' + s[0].k; } else toast('‘' + b.dataset.go + '’는 베리 사전에 없어요. 찾기 칸에 넣어 큰 사전에서 찾아봐요.'); });
   } catch { box.innerHTML = '<p class="tip-text">자세한 내용을 불러오지 못했어요.</p>'; }
 }
