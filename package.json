@@ -6,10 +6,11 @@
   "description": "베리의 숲 국어사전 — 초등 3학년이 국어사전 찾는 법을 놀이로 익히는 웹 사전",
   "scripts": {
     "data": "python -I scripts/build-data.py && node scripts/kid-filter.mjs && python -I scripts/build-trans.py raw",
-    "dev": "vite",
-    "build": "vite build",
+    "dev": "vite --configLoader runner",
+    "build": "vite build --configLoader runner",
     "preview": "vite preview",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node --import ./scripts/typescript-test-loader.mjs --test tests/*.test.ts",
+    "test:e2e": "node e2e/flow.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.10",

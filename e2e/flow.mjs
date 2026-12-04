@@ -101,12 +101,14 @@ await p.goto(URL + '#w/' + (await p.evaluate(() => window.__dict.same('사과')[
 await p.fill('.my-sentence textarea', '나는 빨간 사과를 좋아해요.'); await p.click('[data-mine]');
 await p.goto(URL + '#pouch'); await p.waitForSelector('.pouch-list');
 const notes = await p.textContent('.pouch-list'); assert.match(notes, /나는 빨간 사과를/); assert.match(notes, /찾은 문장/);
-// 큰 사전 버튼(키가 없으면 '준비 중', 연결 전이면 '닿지 못했어요')
-await p.goto(URL); await p.fill('#q', '뀨뀨뀨없는말'); await p.waitForSelector('[data-big]', {state: 'attached'});
-await p.waitForTimeout(1500); console.log('big dict button visible:', await p.isVisible('[data-big]'));
+// 없는 낱말도 온라인 검색을 자동으로 시도하고, 실패를 빈 결과와 구별한다.
+await p.goto(URL); await p.fill('#q', '뀨뀨뀨없는말'); await p.waitForSelector('.api-results');
+await p.waitForFunction(() => !document.querySelector('.api-results')?.textContent.includes('찾는 중'));
+assert.match(await p.textContent('.api-results'), /표준국어대사전 API|연결하지 못했어요/);
 // 선생님 글 보내기 주소 + QR
 await p.goto(URL + '#teacher'); await p.fill('#text-body', '토끼가 깡충깡충 뛰어갔어요. 거북이는 천천히 걸었어요.'); await p.click('#make-text');
 await p.waitForSelector('.share-text .qr svg'); const turl = await p.inputValue('.share-text .share-url'); assert.match(turl, /#read=/);
 await p.goto(turl); await p.waitForSelector('.tok'); assert.match(await p.textContent('.passage'), /거북이는/);
-console.log('flow ok', errors.length ? errors : 'no page errors');
+assert.deepEqual(errors, []);
+console.log('flow ok: no page errors');
 await b.close();

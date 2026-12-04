@@ -1,4 +1,5 @@
 import './style.css';
+import {API, onlineSearch} from './online';
 import {Dictionary, KIND, RELATION, LEVEL, GRADE_NAME, LANGS, type Entry, type Row} from './dict';
 import {BASIC_CHO, CHO, JUNG, JONG, split, join, bare, firstLetterSteps, isInitialQuery} from './hangul';
 import {suggestAll, looseKey} from './spell';
@@ -75,12 +76,13 @@ function tabs(list: readonly string[], side: string, active?: string, offset = 0
   return `<nav class="tabs tabs-${side}" aria-label="첫 자음으로 펼치기">${list.map((c, i) => `<button class="tab${c === active ? ' on' : ''}" style="--tab:${TAB_COLORS[(i + offset) % 7]}" data-cho="${c}" aria-label="${c}으로 시작하는 쪽 펼치기">${c}</button>`).join('')}</nav>`;
 }
 function frame(v: View) {
-  const nav = [['', '찾기', 'ic-magnify.png'], ['unit5', '교과서 길', 'ic-book.png'], ['hunt', '찾기 놀이', 'ic-hunt.png'], ['read', '글 속 낱말', 'ic-read.png'], ['play', '놀이터', 'ic-play.png'], ['pouch', '낱말 공책', 'ic-notebook.png']];
+  const nav = [['', '낱말 찾기', 'ic-magnify.png'], ['unit5', '교과서', 'ic-book.png'], ['hunt', '찾기 놀이', 'ic-hunt.png'], ['read', '글 읽기', 'ic-read.png'], ['play', '낱말 놀이', 'ic-play.png'], ['pouch', '내 공책', 'ic-notebook.png']];
   app.innerHTML = `
   <div class="scene" data-mode="${v.mode}">
     <header class="sign"><a href="#" class="sign-board" aria-label="첫 화면으로">${img('sign.png', 'sign-art')}<span class="sign-title">베리의 숲 국어사전</span></a>
       <button class="sound-toggle" aria-pressed="${state.sound}" aria-label="효과음 ${state.sound ? '끄기' : '켜기'}">${state.sound ? '🔔' : '🔕'}</button>
-      <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말">가<small>A</small></button></header>
+      <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말">가</button></header>
+    <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
     <div class="chip-strip" aria-label="첫 자음으로 펼치기">${BASIC_CHO.map((c, i) => `<button class="tab${c === v.tab ? ' on' : ''}" style="--tab:${TAB_COLORS[i % 7]}" data-cho="${c}">${c}</button>`).join('')}</div>
     <main class="book">
       ${tabs(LEFT_TABS, 'left', v.tab)}
@@ -88,8 +90,7 @@ function frame(v: View) {
       <section class="page page-right">${v.right}</section>
       ${tabs(RIGHT_TABS, 'right', v.tab, 7)}
     </main>
-    <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
-    <footer class="credit">낱말 자료: <a href="https://krdict.korean.go.kr" target="_blank" rel="noopener">한국어기초사전</a>(국립국어원, <a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noopener">CC BY-SA 2.0 KR</a>) · 기록은 이 기기에만 저장돼요 · <a href="#teacher">선생님 메뉴</a>${installEvt ? ' · <button class="install">앱으로 설치</button>' : ''}</footer>
+    <footer class="credit">온라인 뜻풀이: 국립국어원 <a href="https://kdict.korean.go.kr/standard/" target="_blank" rel="noopener">표준국어대사전 API</a> · 기본 자료: <a href="https://krdict.korean.go.kr" target="_blank" rel="noopener">한국어기초사전</a>(<a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noopener">CC BY-SA 2.0 KR</a>) · 기록은 이 기기에 저장돼요 · <a href="#teacher">선생님 메뉴</a>${installEvt ? ' · <button class="install">앱으로 설치</button>' : ''}</footer>
   </div>`;
   app.querySelectorAll<HTMLButtonElement>('[data-cho]').forEach(b => b.onclick = () => { chime(); location.hash = 'browse/' + b.dataset.cho; });
   app.querySelector<HTMLButtonElement>('.sound-toggle')!.onclick = () => { state.sound = !state.sound; save(); route(); };
@@ -111,14 +112,15 @@ function wireSearch() {
     box.hidden = false;
     box.innerHTML = (sugg.length ? `<div class="hint-card spell-card">${img('bbo-think.png', 'hint-bbo')}<p><b>혹시 이 낱말을 찾았나요?</b> 소리 나는 대로 쓰거나 받침·모음(ㅐ/ㅔ)을 헷갈리기 쉬워요.</p><div class="hint-words">${sugg.map(h => `<button data-go="${esc(h)}">${esc(h)}</button>`).join('')}</div></div>` : '')
       + (hints.length ? `<div class="hint-card">${img('bbo-think.png', 'hint-bbo')}<p><b>‘${esc(q)}’</b>는 모양이 바뀐 말이에요. 사전에는 <b>기본형</b>(‘-다’로 끝나는 처음 모양)으로 실려 있어요.</p><div class="hint-words">${hints.map(h => `<button data-go="${esc(h)}">${esc(h)}</button>`).join('')}</div></div>` : '')
-      + (rows.length ? `<ol class="result-list">${rows.map(rowItem).join('')}</ol>` : (hints.length || sugg.length ? '' : `<p class="empty">${img('bbo-think.png', 'empty-bbo')}<span>‘${esc(q)}’는 아직 사전에서 못 찾았어요.<br>글자를 다시 살펴볼까요?</span></p><button class="big-button cream" data-big hidden>${img('ic-book.png', 'btn-icon')}더 큰 사전에서 찾아보기</button><div class="big-dict" hidden></div>`));
-    bigOn().then(on => { const b = box.querySelector<HTMLButtonElement>('[data-big]'); if (b && on) b.hidden = false; });
-    box.querySelector<HTMLButtonElement>('[data-big]')?.addEventListener('click', e => bigDict(q, e.currentTarget as HTMLButtonElement));
+      + `<div class="api-results" aria-live="polite"></div>`
+      + (rows.length ? `<p class="source">기본 자료 · 국립국어원 한국어기초사전</p><ol class="result-list">${rows.map(rowItem).join('')}</ol>` : (hints.length || sugg.length ? '' : `<p class="empty">${img('bbo-think.png', 'empty-bbo')}<span>기본 자료에서 못 찾았어요. 글자와 띄어쓰기를 살펴봐요.</span></p>`));
+    const online = box.querySelector<HTMLElement>('.api-results')!;
+    if (/[가-힣]/.test(q) && !isInitialQuery(q)) void searchOnline(hints[0] ?? q, online);
     box.querySelectorAll<HTMLButtonElement>('[data-go]').forEach(b => b.onclick = () => { input.value = b.dataset.go!; render(); goFirst(b.dataset.go!); });
   };
   let timer = 0;
-  input.oninput = () => { clearTimeout(timer); timer = window.setTimeout(render, 120); };
-  form.onsubmit = e => { e.preventDefault(); const q = input.value.trim(); if (!q) return; const exact = dict.same(q); if (exact.length) return goFirst(q); const r = dict.search(q, 1); const sg = suggestAll(q, dict.rows, dict.has); if (r.length && !(sg.length && looseKey(sg[0]) === looseKey(q)) && !dict.baseForms(q).length && (bare(r[0].w).startsWith(q) || !sg.length)) location.hash = 'w/' + r[0].k; else render(); };
+  input.oninput = () => { clearTimeout(timer); timer = window.setTimeout(render, 250); };
+  form.onsubmit = e => { e.preventDefault(); clearTimeout(timer); const q = input.value.trim(); if (!q) return; const exact = dict.same(q); if (exact.length) return goFirst(q); const r = dict.search(q, 1); const sg = suggestAll(q, dict.rows, dict.has); if (r.length && !(sg.length && looseKey(sg[0]) === looseKey(q)) && !dict.baseForms(q).length && (bare(r[0].w).startsWith(q) || !sg.length)) location.hash = 'w/' + r[0].k; else render(); };
   if (input.value) render();
 }
 /** 같은 모양 낱말 중 아이가 찾는 낱말을 먼저: 접사·어미(배⁰, 손⁰)보다 쉬운 등급의 보통 낱말을 앞에 둔다. */
@@ -133,23 +135,31 @@ async function home() {
   const e = today ? await dict.entry(today.k) : null;
   const stamps = Array.from({length: 5}, (_, i) => img(i < state.stamps % 5 || (state.stamps && state.stamps % 5 === 0) ? 'ic-stamp.png' : 'ic-stamp-empty.png', 'stamp')).join('');
   frame({mode: 'home', left: `
-    <div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}가다</span><span>하늘${img('ic-leaf.png', 'leaf flip')}</span></div>
+    <p class="welcome">궁금한 낱말을 쓰고 돋보기를 눌러 뜻을 찾아요.</p>
     ${searchBox()}
     ${state.recent.filter(k => dict.rows[k]).length ? `<div class="recent"><span class="recent-label">최근 찾은 낱말</span>${state.recent.filter(k => dict.rows[k]).slice(0, 4).map(k => `<a class="recent-word" href="#w/${k}">${esc(bare(dict.rows[k].w))}</a>`).join('')}</div>` : ''}
-    ${e ? `<a class="today" href="#w/${today.k}"><span class="ribbon">${img('ic-flower.png', 'ribbon-flower')}오늘의 낱말${img('ic-flower.png', 'ribbon-flower')}</span><strong>${esc(bare(e.w))}</strong><span class="kind kind-${kindOf(e.p).color}">${esc(kindOf(e.p).kid)}</span><p>${esc(e.s[0].d)}</p>${img('bbo-read.png', 'today-bbo')}</a>` : ''}
+    ${e ? `<a class="today" href="#w/${today.k}"><div class="today-copy"><span class="ribbon">오늘의 낱말</span><strong>${esc(bare(e.w))}</strong><span class="kind kind-${kindOf(e.p).color}">${esc(kindOf(e.p).kid)}</span><p class="today-def">${esc(e.s[0].d)}</p><p class="source today-source">기본 자료 · 한국어기초사전</p></div>${img('bbo-read.png', 'today-bbo')}</a>` : ''}
     <a class="big-button leaf" href="#hunt">${img('ic-hunt.png', 'btn-icon')}사전 찾기 놀이 <span aria-hidden="true">▸</span></a>
     <a class="big-button cream wide" href="#book">${img('ic-book.png', 'btn-icon')}종이 사전처럼 넘겨 보기 <span aria-hidden="true">▸</span></a>
     <a class="big-button honey wide" href="#read">${img('ic-read.png', 'btn-icon')}글 읽다 모르는 낱말 찾기 <span aria-hidden="true">▸</span></a>`,
   right: `
-    <div class="guide-words right"><span></span><span>하늘${img('ic-leaf.png', 'leaf flip')}</span></div>
     <div class="peek">${img('bbo-peek.png', 'peek-bbo')}<p class="bubble">어떤 낱말을<br>찾아볼까?</p></div>
-    <a class="pouch-card" href="#pouch">${img('ic-pouch.png', 'pouch-art')}<span class="pill">낱말 주머니</span><span class="pill count">${state.pouch.length}개</span></a>
+    <a class="pouch-card" href="#pouch">${img('ic-pouch.png', 'pouch-art')}<span class="pill">내 낱말 공책</span><span class="pill count">${state.pouch.length}개</span></a>
     <div class="tip-row">
       <button class="tip" data-try="먹었어요">${img('ic-leaf.png', 'leaf')}먹었어요 → 먹다</button>
       <button class="tip" data-try="구지">${img('ic-leaf.png', 'leaf')}구지 → 굳이</button>
       <div class="stamps" aria-label="찾은 낱말 도장 ${state.stamps}개">${img('ic-leaf.png', 'leaf')}낱말 도장 ${stamps}<b>${state.stamps}</b></div>
     </div>`});
   wireSearch();
+  const card = app.querySelector<HTMLElement>('.today');
+  if (e && card) void onlineSearch(bare(e.w)).then(items => {
+    const matches = items.filter(it => bare(it.w) === bare(e.w) && (!it.p || it.p === e.p));
+    const match = matches.find(it => it.n === e.n) ?? matches[0];
+    if (!match) throw new Error('no matching sense');
+    if (!card.isConnected) return;
+    card.querySelector('.today-def')!.textContent = match.d;
+    card.querySelector('.today-source')!.textContent = '출처 · 국립국어원 표준국어대사전 API';
+  }).catch(() => { if (card.isConnected) card.querySelector('.today-source')!.textContent = '기본 자료 · 한국어기초사전 (온라인 뜻풀이를 불러오지 못했어요)'; });
   app.querySelectorAll<HTMLButtonElement>('[data-try]').forEach(b => b.onclick = () => { const i = app.querySelector<HTMLInputElement>('#q')!; i.value = b.dataset.try!; i.dispatchEvent(new Event('input')); i.focus(); });
 }
 
@@ -635,7 +645,19 @@ function honorGame() {
 }
 
 // ── 더 큰 사전(표준국어대사전): 한국어기초사전에 없는 낱말. 키는 Cloudflare 서버에만 있고 브라우저에는 오지 않는다. ──
-const API = location.hostname.endsWith('workers.dev') ? '' : 'https://berry-dictionary.yangyeontae.workers.dev';
+async function searchOnline(q: string, out: HTMLElement) {
+  out.innerHTML = '<p class="source">국립국어원 온라인 사전에서 찾는 중…</p>';
+  try {
+    const items = await onlineSearch(q);
+    if (!out.isConnected) return;
+    out.innerHTML = `<p class="source">출처 · 국립국어원 표준국어대사전 API</p>` + (items.length ? `<ol class="senses">${items.map(it => {
+      const local = dict.same(it.w).find(r => r.n === it.n);
+      return `<li><div><p class="def">${esc(it.w)} <span class="pos">${esc(it.p)}</span></p><p>${esc(it.d)}</p>${local ? `<a class="more-btn" href="#w/${local.k}">낱말 보기</a>` : it.i && /^\d+$/.test(it.i) ? `<a class="more-btn" href="https://kdict.korean.go.kr/standard/search/searchView.do?word_no=${it.i}" target="_blank" rel="noopener">사전 원문 보기</a>` : ''}</div></li>`;
+    }).join('')}</ol>` : '<p>온라인 사전에서도 찾지 못했어요. 글자나 띄어쓰기를 살펴봐요.</p>');
+  } catch {
+    if (out.isConnected) out.innerHTML = '<p class="source">온라인 사전에 연결하지 못했어요. 위의 기본 자료에서 찾아보거나 잠시 뒤 다시 검색해 주세요.</p>';
+  }
+}
 // 키가 들어가 있을 때만 버튼을 보인다(한 번 묻고 기억).
 let bigState: Promise<boolean> | null = null;
 function bigOn() { return bigState ??= fetch(`${API}/api/stdict?status=1`).then(r => r.json()).then(b => !!b.on).catch(() => false); }
@@ -644,7 +666,9 @@ async function bigDict(q: string, btn: HTMLButtonElement) {
   out.hidden = false; out.innerHTML = `<p class="tip-text">${img('bbo-magnify.png', 'hint-bbo')}큰 사전을 펼치는 중…</p>`;
   try {
     const res = await fetch(`${API}/api/stdict?q=${encodeURIComponent(q.slice(0, 20))}`);
-    const body = await res.json() as {off?: boolean; items?: {w: string; n: number; p: string; d: string; i?: string}[]};
+    if (!res.ok) throw new Error('dictionary unavailable');
+    const body = await res.json() as {off?: boolean; error?: string; items?: {w: string; n: number; p: string; d: string; i?: string}[]};
+    if (body.error) throw new Error('dictionary unavailable');
     if (body.off) { out.innerHTML = `<p class="tip-text">${img('bbo-sleep.png', 'hint-bbo')}더 큰 사전 연결은 아직 준비 중이에요. 선생님께 여쭤봐요!</p>`; return; }
     const items = body.items ?? [];
     out.innerHTML = items.length ? `<div class="big-card"><span class="ribbon small">표준국어대사전에서 찾았어요</span><ol class="senses">${items.map((it, i) => `<li><span class="sense-no">${i + 1}</span><div><p class="def"><b>${esc(it.w)}${it.n ? `<sup>${it.n}</sup>` : ''}</b> <span class="pos">${esc(it.p)}</span></p><p class="def">${esc(it.d)}</p>${it.i && items.findIndex(x => x.i === it.i) === i ? `<button class="more-btn" data-std-id="${esc(it.i)}">발음·예문·비슷한말 더 보기 ▾</button><div class="std-detail" hidden></div>` : ''}</div></li>`).join('')}</ol><p class="note">뜻 풀이: <a href="https://stdict.korean.go.kr" target="_blank" rel="noopener">표준국어대사전</a>(국립국어원). 어른용 사전이라 어려운 말이 나올 수 있어요.</p></div>`
@@ -685,7 +709,7 @@ async function showTranslation(k: number) {
 function viewPanel() {
   const opt = (v: string | number, label: string, on: boolean, name: string) => `<button class="view-opt${on ? ' on' : ''}" data-${name}="${v}" aria-pressed="${on}">${label}</button>`;
   dialog.innerHTML = `<form method="dialog" class="view-panel"><h2 class="page-title">보기 설정</h2>
-    <h3 class="ask">글씨 크기</h3><div class="view-row">${['보통', '크게', '아주 크게'].map((l, i) => opt(i, `<span style="font-size:${16 + i * 4}px">가</span> ${l}`, (state.font || 0) === i, 'font')).join('')}</div>
+    <h3 class="ask">글씨 크기</h3><div class="view-row">${['보통', '크게', '아주 크게'].map((l, i) => opt(i, `<span style="font-size:${18 + i * 4}px">가</span> ${l}`, (state.font || 0) === i, 'font')).join('')}</div>
     <h3 class="ask">눈이 편한 화면</h3><div class="view-row">${opt(0, '보통 화면', !state.contrast, 'contrast')}${opt(1, '또렷한 화면(고대비)', !!state.contrast, 'contrast')}</div>
     <h3 class="ask">내 나라 말로 뜻 보기</h3><p class="tip-text"><span>한국어 뜻 아래에 내 나라 말 뜻이 함께 나와요. (국립국어원 한국어기초사전)</span></p>
     <div class="view-row langs">${opt('', '한국어만', !state.lang, 'lang')}${LANGS.map(([c, l]) => opt(c, l, state.lang === c, 'lang')).join('')}</div>

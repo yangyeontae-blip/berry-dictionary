@@ -5,5 +5,8 @@
   // 화면은 dist 정적 파일. /api/* 만 Worker가 먼저 받는다(표준국어대사전 연결).
   "assets": {"directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"]},
   // 표준국어대사전 키를 가진 berry-dict Worker를 불러 쓴다(worker/index.ts 참고)
-  "services": [{"binding": "DICT", "service": "berry-dict"}]
+  "services": [{"binding": "DICT", "service": "berry-dict"}],
+  "d1_databases": [{"binding": "DB", "database_name": "berry-dictionary", "database_id": "18f58fae-66f0-47b2-b655-be9875cb3fe7"}],
+  // 매일 밤 1년 넘게 안 쓴 아이 기록 지우기
+  "triggers": {"crons": ["30 18 * * *"]}
 }

@@ -18,4 +18,4 @@ function serviceWorker(): Plugin {
     },
   };
 }
-export default defineConfig({base: './', build: {target: 'es2020', assetsInlineLimit: 0}, plugins: [serviceWorker()]});
+export default defineConfig({base: './', server: {proxy: {'/api/stdict': {target: 'https://berry-dictionary.yangyeontae.workers.dev', changeOrigin: true}}}, build: {target: 'es2020', assetsInlineLimit: 0}, plugins: [serviceWorker()]});

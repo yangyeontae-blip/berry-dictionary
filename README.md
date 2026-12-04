@@ -20,3 +20,25 @@ npm test
 npm run build
 ```
 자료·글꼴 출처는 [NOTICE.md](NOTICE.md)를 보세요.
+
+개발·검증 환경은 Node.js 24입니다. 테스트는 Node 내장 TypeScript 변환을 사용하고,
+Vite는 설정 파일을 직접 읽어 제한된 Windows 작업 환경에서도 실행합니다.
+
+오늘의 낱말과 검색은 `/api/stdict`로 국립국어원 표준국어대사전 API를 조회합니다.
+온라인 검색 결과를 먼저 보여 주고, 한국어기초사전 기본 자료도 함께 제공합니다.
+API 연결 실패와 검색 결과 없음은 서로 다른 안내로 표시합니다.
+Worker는 기존 `DICT` 서비스 바인딩을 사용하거나 `STDICT_KEY` 비밀값으로 직접 연결합니다.
+키는 브라우저 환경변수나 저장소에 넣지 않습니다.
+Vercel의 같은 API 경로와 Vite 개발 프록시도 이 Worker로 연결됩니다.
+
+브라우저 검증 명령(현재 e2e는 이웃 `../math/node_modules`의 Playwright와 설치된 Chrome 사용):
+
+```
+npm run test:e2e
+node e2e/layout.mjs <사진과 검사 결과를 저장할 폴더> after
+node e2e/api-flow.mjs http://127.0.0.1:4180/ <사진을 저장할 폴더>
+node e2e/live-check.mjs <결과.json>
+```
+
+`api-flow`는 모의 API 응답으로 화면 동작을 검사합니다. 실제 연결 확인은 `live-check`로 따로 합니다.
+`layout`은 간판 배경 그림을 제외한 이미지와 글자 영역의 교차, 가로 넘침, 18px 미만 글씨를 검사합니다.
