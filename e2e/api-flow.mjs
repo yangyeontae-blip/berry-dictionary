@@ -17,28 +17,31 @@ try {
       queries.push(q);
       if (mode === 'failure') return route.fulfill({status: 502, json: {error: 'upstream'}});
       if (mode === 'empty') return route.fulfill({json: {items: []}});
-      const rows = await page.evaluate(q => window.__dict.same(q).map(r => ({w: r.w, n: r.n, p: r.p, d: `테스트 API 뜻풀이: ${q}`})), q);
+      const rows = await page.evaluate(q => { const s = window.__dict.same(q); return s.length ? s.map(r => ({w: r.w, n: r.n, p: r.p, d: `테스트 API 뜻풀이: ${q}`})) : [{w: q, n: 0, p: '명사', d: `테스트 API 뜻풀이: ${q}`}]; }, q);
       await route.fulfill({json: {items: rows}});
     });
     await page.goto(base); await page.waitForSelector('.book');
-    await page.waitForFunction(() => document.querySelector('.today-source')?.textContent.includes('표준국어대사전 API'));
-    assert.match(await page.textContent('.today-def'), /테스트 API 뜻풀이/);
+    // 12/4 정책: 기본 뜻과 겹치지 않는 API 뜻(같은 소리 다른 낱말)은 오늘의 낱말에 쓰지 않는다
+    await page.waitForFunction(() => /한국어기초사전|표준국어대사전 API/.test(document.querySelector('.today-source')?.textContent ?? '') && !document.querySelector('.today-source')?.textContent.includes('찾는 중'));
+    await page.waitForTimeout(800);
+    assert.ok(!(await page.textContent('.today-def')).includes('테스트 API 뜻풀이'));
     if (out) await page.screenshot({path: `${out}/api-mock-${width}-today.png`, fullPage: true});
-    await page.fill('#q', '나무'); await page.locator('.search button').click();
-    await page.waitForFunction(() => document.querySelector('.api-results')?.textContent.includes('테스트 API 뜻풀이: 나무'));
+    await page.fill('#q', '나무');
+    // 기본 자료에 있는 낱말은 3학년용 기본 뜻만
+    await page.waitForSelector('.result-list .row'); await page.waitForTimeout(800);
     assert.equal(await page.inputValue('#q'), '나무');
+    assert.ok(!((await page.textContent('.api-results')) ?? '').includes('테스트 API'));
+    // 기본 자료에 없는 낱말은 온라인 사전에서
+    await page.fill('#q', '뭉게낱말');
+    await page.waitForFunction(() => document.querySelector('.api-results')?.textContent.includes('테스트 API 뜻풀이: 뭉게낱말'));
     assert.match(await page.textContent('.api-results'), /출처 · 국립국어원 표준국어대사전 API/);
     if (out) await page.screenshot({path: `${out}/api-mock-${width}-search.png`, fullPage: true});
-    await page.fill('#q', '먹었어요'); await page.locator('.search button').click();
-    await page.waitForFunction(() => document.querySelector('.api-results')?.textContent.includes('테스트 API 뜻풀이: 먹다'));
-    assert.ok(queries.includes('먹다'));
     mode = 'failure';
-    await page.fill('#q', '바다'); await page.locator('.search button').click();
+    await page.fill('#q', '뀹뀹');
     await page.waitForFunction(() => document.querySelector('.api-results')?.textContent.includes('연결하지 못했어요'));
-    assert.ok(await page.locator('.result-list .row').count());
     assert.ok(!(await page.textContent('.api-results')).includes('찾지 못했어요'));
     mode = 'empty';
-    await page.fill('#q', '없는낱말'); await page.locator('.search button').click();
+    await page.fill('#q', '뀻뀻');
     await page.waitForFunction(() => document.querySelector('.api-results')?.textContent.includes('온라인 사전에서도 찾지 못했어요'));
     mode = 'failure'; await page.reload();
     await page.waitForFunction(() => document.querySelector('.today-source')?.textContent.includes('불러오지 못했어요'));

@@ -154,8 +154,10 @@ async function home() {
   const card = app.querySelector<HTMLElement>('.today');
   if (e && card) void onlineSearch(bare(e.w), dict.same(e.w)).then(items => {
     const matches = items.filter(it => bare(it.w) === bare(e.w) && (!it.p || it.p === e.p));
-    const match = matches.find(it => it.n === e.n) ?? matches[0];
-    if (!match) return;
+    // 12/4: 표준국어대사전에는 같은 소리의 어려운 뜻(친구=親口 등)이 많아, 기본 뜻과 낱말이 겹치는 뜻만 쓴다
+    const words = new Set((e.s[0].d.match(/[가-힣]{2,}/g) ?? []).map(x => x.slice(0, 2)));
+    const match = matches.find(it => (it.d.match(/[가-힣]{2,}/g) ?? []).filter(x => words.has(x.slice(0, 2))).length >= 2);
+    if (!match) { card.querySelector('.today-source')!.textContent = '기본 자료 · 한국어기초사전'; return; }
     if (!card.isConnected) return;
     card.querySelector('.today-def')!.textContent = match.d;
     card.querySelector('.today-source')!.textContent = '출처 · 국립국어원 표준국어대사전 API';
@@ -650,6 +652,8 @@ async function searchOnline(q: string, out: HTMLElement) {
   out.hidden = false;
   out.innerHTML = '<p class="source">국립국어원 온라인 사전에서 찾는 중…</p>';
   try {
+    // 12/4: 기본 자료(3학년용으로 거른 사전)에 있는 낱말은 그 뜻만 보여 주고, 없는 낱말만 온라인 사전에서 찾아요
+    if (localEntries.length) { out.hidden = true; out.innerHTML = ''; return; }
     const items = await onlineSearch(q, localEntries);
     if (!out.isConnected) return;
     if (!items.length && localEntries.length) { out.hidden = true; out.innerHTML = ''; return; }
