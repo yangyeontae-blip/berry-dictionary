@@ -37,6 +37,29 @@ function chime(kind: 'ok' | 'no' | 'pop' = 'pop') {
     });
   } catch { /* 소리를 못 내는 기기 */ }
 }
+/** 종이 사전 책장 넘기는 '사락~' 효과음(외부 파일 없이 브라우저에서 생성). */
+function paperSound() {
+  if (!state.sound) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') void audio.resume();
+    const dur = 0.22, sr = audio.sampleRate, len = Math.floor(sr * dur);
+    const buf = audio.createBuffer(1, len, sr), ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * (i / len));
+    const src = audio.createBufferSource(); src.buffer = buf;
+    const flt = audio.createBiquadFilter(); flt.type = 'bandpass'; flt.Q.value = 1.6;
+    const t = audio.currentTime;
+    flt.frequency.setValueAtTime(1100, t);
+    flt.frequency.exponentialRampToValueAtTime(2800, t + 0.09);
+    flt.frequency.exponentialRampToValueAtTime(850, t + dur);
+    const g = audio.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.24, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(flt); flt.connect(g); g.connect(audio.destination);
+    src.start(t); src.stop(t + dur);
+  } catch { /* 소리를 못 내는 기기 */ }
+}
 // 읽어 주기: 크롬은 cancel() 바로 뒤 speak()가 씹히는 버그가 있어 잠깐 쉬고 말한다. 목소리 목록은 늦게 오기도 해서 기다렸다 고른다.
 let voices: SpeechSynthesisVoice[] = [];
 const loadVoices = () => { try { voices = speechSynthesis.getVoices(); } catch { /* 없음 */ } };
@@ -1114,7 +1137,7 @@ type OpenGame = {targets: Row[]; i: number; opened: boolean; scores: number[]; f
 let openGame: OpenGame | null = null;
 /** 펼친 쪽 번호(가로 화면에서는 왼쪽 쪽, 짝수). */
 let bookAt = 0;
-async function bookView(pg = bookAt) {
+async function bookView(pg = bookAt, enterDir: 'next' | 'prev' | null = null) {
   const one = narrow(), last = bookPages() - 1;
   pg = Math.max(0, Math.min(last, pg)); if (!one) pg -= pg % 2; bookAt = pg;
   const g = openGame, target = g ? g.targets[g.i] : null;
@@ -1134,8 +1157,28 @@ async function bookView(pg = bookAt) {
     book.insertAdjacentHTML('afterbegin', `<div class="paper-bar">${head}${edge(pg, last, thick)}</div>`);
   }
   book.style.setProperty('--thick-l', String(thick)); book.style.setProperty('--thick-r', String(100 - thick));
-  const go = (to: number, dir = to > bookAt ? 'next' : 'prev') => { chime(); book.classList.add('turn-' + dir); setTimeout(() => { if (openGame && !openGame.opened) settle(to); else bookView(to); }, 180); };
-  const settle = (to: number) => { const gg = openGame!; const d = Math.abs(pageOfK(gg.targets[gg.i].k) - to); gg.scores[gg.i] = Math.min(100, Math.max(0, Math.round(100 * (1 - d / 60))) + state.skills.hint * 5); gg.opened = true; bookView(to); };
+  if (enterDir) {
+    book.classList.add('land-' + enterDir);
+    setTimeout(() => book.classList.remove('land-' + enterDir), 300);
+  }
+  let turning = false;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const go = (to: number, dir: 'next' | 'prev' = to >= bookAt ? 'next' : 'prev') => {
+    const clamped = Math.max(0, Math.min(last, to));
+    const norm = one ? clamped : clamped - (clamped % 2);
+    if (turning || (norm === bookAt && !(openGame && !openGame.opened))) return;
+    turning = true;
+    paperSound();
+    if (reduced) {
+      if (openGame && !openGame.opened) settle(to, dir); else bookView(to, null);
+      return;
+    }
+    book.classList.remove('land-next', 'land-prev', 'turn-next', 'turn-prev');
+    void book.offsetWidth;
+    book.classList.add('turn-' + dir);
+    setTimeout(() => { if (openGame && !openGame.opened) settle(to, dir); else bookView(to, dir); }, 230);
+  };
+  const settle = (to: number, dir: 'next' | 'prev' = 'next') => { const gg = openGame!; const d = Math.abs(pageOfK(gg.targets[gg.i].k) - to); gg.scores[gg.i] = Math.min(100, Math.max(0, Math.round(100 * (1 - d / 60))) + state.skills.hint * 5); gg.opened = true; bookView(to, dir); };
   const step = one ? 1 : 2;
   book.querySelectorAll<HTMLButtonElement>('[data-cho]').forEach(b => b.onclick = () => go(pageOfCho(b.dataset.cho!)));
   app.querySelectorAll<HTMLButtonElement>('.chip-strip [data-cho]').forEach(b => b.onclick = () => go(pageOfCho(b.dataset.cho!)));
