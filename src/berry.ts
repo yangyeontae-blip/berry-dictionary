@@ -1,5 +1,7 @@
 // 베리 보상 · 뽀짝이 레벨업 · 능력 레벨업 · 뽀짝이 꾸미기(모자·소품·배경)
 import type {Skills, State, Wear} from './store';
+import {bboFullSvg, itemPreviewSvg, overlayFrontSvg, skillIconSvg} from './pixel';
+export {bboFullSvg, overlayBackSvg, overlayFrontSvg, bgSpriteSvg, bboSpriteSvg} from './pixel';
 
 export type Slot = keyof Wear;
 export type SkillKey = keyof Skills;
@@ -83,26 +85,47 @@ export const LEVELS: readonly {lv: number; xp: number; name: string}[] = [
 ];
 
 export const ITEMS: readonly BboItem[] = [
-  // 모자·머리장식
+  // 모자·머리장식 (14종)
   {id: 'hat-none', slot: 'hat', name: '기본 베리', cost: 0, minLv: 1, desc: '뽀짝이 원래 머리 위의 산딸기예요.'},
   {id: 'hat-leaf', slot: 'hat', name: '새싹 핀', cost: 3, minLv: 1, desc: '초록 새싹 두 잎이 톡 돋아나요.'},
   {id: 'hat-flower', slot: 'hat', name: '꽃 화관', cost: 6, minLv: 1, desc: '봄꽃으로 엮은 예쁜 화관이에요.'},
   {id: 'hat-ribbon', slot: 'hat', name: '딸기 리본', cost: 8, minLv: 1, desc: '분홍빛 커다란 리본을 달아요.'},
+  {id: 'hat-beret', slot: 'hat', name: '화가 베레모', cost: 8, minLv: 2, desc: '따뜻한 딸기빛 화가 베레모예요.'},
+  {id: 'hat-cap', slot: 'hat', name: '하늘 야구모자', cost: 9, minLv: 2, desc: '노란 별이 반짝이는 발랄한 모자예요.'},
   {id: 'hat-explorer', slot: 'hat', name: '숲 탐험 모자', cost: 10, minLv: 2, desc: '사전 숲을 누비는 탐험가 모자예요.'},
+  {id: 'hat-bunny', slot: 'hat', name: '토끼 귀 머리띠', cost: 12, minLv: 3, desc: '쫑긋 하얀 토끼 귀가 솟아나요.'},
+  {id: 'hat-chef', slot: 'hat', name: '꼬마 요리사 모자', cost: 14, minLv: 3, desc: '폭신폭신 하얀 요리사 모자예요.'},
   {id: 'hat-grad', slot: 'hat', name: '박사 학사모', cost: 15, minLv: 4, desc: '낱말 척척박사의 멋진 학사모예요.'},
+  {id: 'hat-wizard', slot: 'hat', name: '별빛 마법사 모자', cost: 18, minLv: 5, desc: '황금 별이 수놓인 뾰족 마법 모자예요.'},
+  {id: 'hat-cat', slot: 'hat', name: '고양이 귀 비니', cost: 20, minLv: 5, desc: '포근한 보랏빛 고양이 귀 니트 모자예요.'},
   {id: 'hat-crown', slot: 'hat', name: '황금 왕관', cost: 24, minLv: 6, desc: '반짝이는 보석이 박힌 황금 왕관이에요.'},
-  // 소품·목장식
+  {id: 'hat-halo', slot: 'hat', name: '숲 요정 빛고리', cost: 30, minLv: 8, desc: '머리 위로 황금빛 고리가 반짝 떠올라요.'},
+
+  // 소품·목장식 (12종)
   {id: 'acc-none', slot: 'acc', name: '꾸밈 없음', cost: 0, minLv: 1, desc: '가볍고 편안한 원래 모습이에요.'},
-  {id: 'acc-scarf', slot: 'acc', name: '베리 목도리', cost: 5, minLv: 1, desc: '포근한 분홍 리본 목도리예요.'},
+  {id: 'acc-bowtie', slot: 'acc', name: '나비넥타이', cost: 4, minLv: 1, desc: '단정하고 귀여운 딸기 나비넥타이예요.'},
+  {id: 'acc-scarf', slot: 'acc', name: '베리 목도리', cost: 5, minLv: 1, desc: '포근한 분홍 줄무늬 목도리예요.'},
+  {id: 'acc-medal', slot: 'acc', name: '황금 도장 메달', cost: 7, minLv: 2, desc: '열심히 찾은 친구에게 주는 금메달이에요.'},
   {id: 'acc-glasses', slot: 'acc', name: '똑똑이 안경', cost: 8, minLv: 1, desc: '사전을 잘 읽는 동그란 금테 안경이에요.'},
+  {id: 'acc-shades', slot: 'acc', name: '멋쟁이 선글라스', cost: 11, minLv: 3, desc: '시크하고 깜찍한 둥근 선글라스예요.'},
+  {id: 'acc-bag', slot: 'acc', name: '도토리 크로스백', cost: 13, minLv: 3, desc: '낱말 카드를 쏙 담는 도토리 가방이에요.'},
   {id: 'acc-cape', slot: 'acc', name: '초록 숲 망토', cost: 14, minLv: 3, desc: '나뭇잎 브로치가 달린 탐험 망토예요.'},
+  {id: 'acc-book', slot: 'acc', name: '꼬마 국어사전', cost: 15, minLv: 4, desc: '손에 꼭 들고 다니는 빨간 미니 사전이에요.'},
   {id: 'acc-star', slot: 'acc', name: '별빛 요술봉', cost: 18, minLv: 5, desc: '반짝이는 별이 달린 요술봉이에요.'},
-  // 배경
+  {id: 'acc-wings', slot: 'acc', name: '요정 반짝 날개', cost: 26, minLv: 7, desc: '하늘빛과 보랏빛이 어우러진 요정 날개예요.'},
+  {id: 'acc-angel', slot: 'acc', name: '천사 깃털 날개', cost: 34, minLv: 9, desc: '순백의 푹신한 천사 깃털 날개예요.'},
+
+  // 배경 (10종)
   {id: 'bg-meadow', slot: 'bg', name: '햇살 풀밭', cost: 0, minLv: 1, desc: '따뜻한 햇살이 비추는 풀밭이에요.'},
   {id: 'bg-berry', slot: 'bg', name: '산딸기 정원', cost: 6, minLv: 1, desc: '달콤한 산딸기와 꽃잎이 가득해요.'},
+  {id: 'bg-cherry', slot: 'bg', name: '벚꽃 흩날리는 길', cost: 9, minLv: 2, desc: '분홍 벚꽃잎이 사르르 날리는 봄길이에요.'},
   {id: 'bg-library', slot: 'bg', name: '숲속 도서관', cost: 10, minLv: 2, desc: '책 냄새가 포근한 나무 도서관이에요.'},
+  {id: 'bg-beach', slot: 'bg', name: '푸른 여름 바다', cost: 12, minLv: 3, desc: '하얀 파도와 야자수가 반기는 바닷가예요.'},
+  {id: 'bg-autumn', slot: 'bg', name: '단풍 숲 오솔길', cost: 15, minLv: 4, desc: '노을빛 단풍잎이 물든 가을 숲길이에요.'},
   {id: 'bg-star', slot: 'bg', name: '별빛 밤하늘', cost: 16, minLv: 4, desc: '초승달과 별이 반짝이는 밤하늘이에요.'},
+  {id: 'bg-snow', slot: 'bg', name: '겨울 눈꽃 마을', cost: 20, minLv: 6, desc: '눈 덮인 소나무와 눈송이가 내리는 마을이에요.'},
   {id: 'bg-rainbow', slot: 'bg', name: '무지개 언덕', cost: 22, minLv: 6, desc: '일곱 빛깔 무지개가 뜬 언덕이에요.'},
+  {id: 'bg-castle', slot: 'bg', name: '동화 속 별빛 성', cost: 36, minLv: 10, desc: '불꽃놀이가 반짝이는 전설의 동화 성이에요.'},
 ];
 
 export const TAB_LABELS: Record<BboTab, string> = {
@@ -149,364 +172,8 @@ export function upgradeSkill(s: State, key: SkillKey): {ok: true; skill: BboSkil
   return {ok: true, skill, nextLv: cur + 1, cost, leveledUp: after.lv > before.lv, bboLv: after.lv, bboName: after.name};
 }
 
-/** 2D 문자열 도트 맵을 선명한 픽셀 SVG(<rect>)로 변환한다. 같은 색 가로 연속 픽셀은 합쳐 가볍게 만든다. */
-function pxGrid(rows: readonly string[], pal: Record<string, string>, ox = 0, oy = 0, cell = 10): string {
-  const out: string[] = [];
-  for (let y = 0; y < rows.length; y++) {
-    const r = rows[y];
-    for (let x = 0; x < r.length; ) {
-      const ch = r[x];
-      let end = x + 1;
-      while (end < r.length && r[end] === ch) end++;
-      const fill = pal[ch];
-      if (fill) out.push(`<rect x="${ox + x * cell}" y="${oy + y * cell}" width="${(end - x) * cell}" height="${cell}" fill="${fill}"/>`);
-      x = end;
-    }
-  }
-  return `<g shape-rendering="crispEdges">${out.join('')}</g>`;
-}
-
-/** 공통 도트 팔레트 */
-const PAL: Record<string, string> = {
-  o: '#4a2c12', // 진한 갈색 테두리
-  w: '#ffffff', // 하얀 빛 반사
-  r: '#e0475b', // 베리 빨강
-  R: '#a8223a', // 진한 베리 그림자
-  p: '#ff8aa8', // 밝은 분홍
-  P: '#f06088', // 딸기 분홍
-  g: '#6cb848', // 밝은 잎 초록
-  G: '#3f7c26', // 진한 잎 초록
-  l: '#a9e36f', // 연두 하이라이트
-  y: '#ffd54f', // 황금 노랑
-  Y: '#e09d1f', // 진한 금 그림자
-  k: '#fff3a8', // 밝은 별빛
-  b: '#52a3de', // 하늘 파랑
-  B: '#2d6a96', // 진한 파랑
-  n: '#2d3f73', // 남색 학사모
-  N: '#1a264d', // 진한 남색
-  c: '#c88d48', // 탐험 모자 갈색
-  C: '#945d24', // 진한 갈색
-  t: '#f2c88f', // 밝은 모자 띠
-  s: '#dcedf8', // 유리 하늘색
-  m: '#9c6bc9', // 보라
-  d: '#ffe7b3', // 크림 노랑
-};
-
-type SpriteSpec = {rows: readonly string[]; ox: number; oy: number; cell: number; previewBox?: string};
-
-const ITEM_SPRITES: Record<string, SpriteSpec> = {
-  'hat-leaf': {
-    ox: 52, oy: 4, cell: 6,
-    rows: [
-      '....ooo..ooo....',
-      '..oollGooGlloo..',
-      '.olllggoogglllo.',
-      '.ogggggoogggggo.',
-      '..oGGggoogggGo..',
-      '...oooGooGooo...',
-      '......oGGoo.....',
-      '.......oo.......',
-    ],
-  },
-  'hat-flower': {
-    ox: 44, oy: 12, cell: 5,
-    rows: [
-      '......oo....oo......',
-      '.....opPo..owwo.....',
-      '..oo.oPyo..owyo.oo..',
-      '.owwGoPPoGGowwoGbbGo',
-      '.owyGGooGGGGooGGbybo',
-      '.oGwwGGGGGGGGGGbbGo.',
-      '..ooGGGGooooGGGGoo..',
-      '....oooo....oooo....',
-    ],
-  },
-  'hat-ribbon': {
-    ox: 52, oy: 8, cell: 6,
-    rows: [
-      '..ooo......ooo..',
-      '.oPPpo.oo.opPPo.',
-      'oPwpPPoPPoPPpwPo',
-      'oPPPPPoPRoPPPPPo',
-      'oPPRPPoRRoPPRPPo',
-      '.oRRPooPPooPRRo.',
-      '..ooo.oRRo.ooo..',
-      '.....oPo.oPo....',
-    ],
-  },
-  'hat-explorer': {
-    ox: 46, oy: 2, cell: 6,
-    rows: [
-      '.....oooooo.....',
-      '....occttcco....',
-      '...occcccccco...',
-      '...occCCCCcco...',
-      '..ooGGGGGGyGoo..',
-      '.ocGGGGGGyyGGco.',
-      'occCCCCCCCCCCcco',
-      '.oooooooooooooo.',
-    ],
-  },
-  'hat-grad': {
-    ox: 46, oy: 0, cell: 6,
-    rows: [
-      '......oooo......',
-      '....oonnnnoo....',
-      '..oonnnnnnnnoo..',
-      'oonnnnnnnnnnnnoo',
-      'ooNNNNNNNNNNNnyo',
-      '..ooNNNNNNNNoyyo',
-      '...oNNnnnnNNo.yo',
-      '...oooooooooo.Yo',
-      '.............oYo',
-      '..............oo',
-    ],
-  },
-  'hat-crown': {
-    ox: 58, oy: 2, cell: 6,
-    rows: [
-      '......oo......',
-      'oo...okyo...oo',
-      'oyo..oyyo..oyo',
-      'oyyo.oyyo.oyyo',
-      'oyyyoyyyyoyyyo',
-      'oybyyyryyyygyo',
-      'oYYYYYYYYYYYYo',
-      '.oooooooooooo.',
-    ],
-  },
-  'acc-scarf': {
-    ox: 58, oy: 102, cell: 6,
-    rows: [
-      'oo..........oo',
-      'oPo........oPo',
-      'oPPoo....ooPPo',
-      '.oPprroorrpPo.',
-      '..oRRRRRRRRo..',
-      '...oooPPRoo...',
-      '......oPPo....',
-      '......oPRo....',
-      '......oRRo....',
-      '......o..o....',
-    ],
-  },
-  'acc-glasses': {
-    ox: 52, oy: 48, cell: 6,
-    rows: [
-      '...oooo..oooo...',
-      '..oYyyYooYyyYo..',
-      '.oYswssYYsswsYo.',
-      'oYYssssYYssssYYo',
-      '.oYssssYYssssYo.',
-      '..oYyyYooYyyYo..',
-      '...oooo..oooo...',
-    ],
-  },
-  'acc-cape': {
-    ox: 34, oy: 100, cell: 6,
-    rows: [
-      '....oo............oo....',
-      '...oGGo..oooooo..oGGo...',
-      '..oGgGGoGGykyGGoGGgGGo..',
-      '.oGggGGooGYyYGoGGggGGo..',
-      '.oGggGo..ooooo..oGggGo..',
-      'oGgggGo.........oGgggGo.',
-      'oGggGGo.........oGggGGo.',
-      'oGGgGGo.........oGGgGGo.',
-      '.oGGGo...........oGGGo..',
-      '..ooo.............ooo...',
-    ],
-  },
-  'acc-star': {
-    ox: 120, oy: 56, cell: 6,
-    rows: [
-      '....oo....',
-      '...okyo...',
-      'oooyyykooo',
-      'oyyywyyyyo',
-      '.oYyyyyYo.',
-      '..oyYYyo..',
-      '.oyooCoyo.',
-      '.oo..oCo..',
-      '......oCo.',
-      '.......oCo',
-      '........oo',
-    ],
-  },
-};
-
-const SKILL_SPRITES: Record<SkillKey, readonly string[]> = {
-  berry: [
-    '................',
-    '.....oo..oo.....',
-    '....oGgooggO....',
-    '...oGlggglgGo...',
-    '....ooGooGoo....',
-    '...ooorrrrooo...',
-    '..orrpprrrrrro..',
-    '..orrwprrrrrro..',
-    '..orrrrrrrrrRo..',
-    '..orrrprrrrRRo..',
-    '...orrrrrrRRo...',
-    '....orrrrRRo....',
-    '.....orRRRo.....',
-    '......oooo......',
-    '................',
-    '................',
-  ],
-  growth: [
-    '................',
-    '...........oo...',
-    '..........okyo..',
-    '....ooo..oo.oo..',
-    '...ollgooo......',
-    '..olgggoo.ooo...',
-    '..ogggGoogllgo..',
-    '...oooGooggggo..',
-    '......oGooGoo...',
-    '......oGGo......',
-    '....oooGGooo....',
-    '...occcccccco...',
-    '....oCCCCCCo....',
-    '....occcccco....',
-    '.....oooooo.....',
-    '................',
-  ],
-  hint: [
-    '................',
-    '....oooooo......',
-    '...oBBBBBBoo....',
-    '..oBsswwsssBo...',
-    '..oBswsssssBo...',
-    '..oBsssssssBo...',
-    '..oBsssssssBo...',
-    '...oBsssssBo....',
-    '....ooBBBBoo....',
-    '......oooBCo....',
-    '.........oCCo...',
-    '..........oCCo..',
-    '...........oCCo.',
-    '............oCo.',
-    '.............oo.',
-    '................',
-  ],
-  daily: [
-    '................',
-    '....oo....oo....',
-    '...oyyo..oyyo...',
-    '...oyYyooyYyo...',
-    '..ooYYYYYYYYoo..',
-    '.oPPPPPyyPPPPPo.',
-    '.oPppPPyyPPppPo.',
-    '..ooPPPyyPPPoo..',
-    '..oRRRRyyRRRRo..',
-    '..oRPPPyyPPPRo..',
-    '..oRPPPyyPPPRo..',
-    '..oRRRRyyRRRRo..',
-    '..oRRRRyyRRRRo..',
-    '...oooooooooo...',
-    '................',
-    '................',
-  ],
-};
-
-const BG_SPRITES: Record<string, readonly string[]> = {
-  'bg-meadow': [
-    'sssssssssssykyss',
-    'sswwwssssssyyyss',
-    'swwwwwsssssyyyss',
-    'ssssssssssssssss',
-    'ssssssswwwssssss',
-    'sssssswwwwwsssss',
-    'ssssssssssssssss',
-    'ggggggssssgggggg',
-    'llllggggggggllll',
-    'gglgggglgggggglg',
-    'ggpgggggggggyggg',
-    'ggggggwggggggggg',
-    'GGGGggggggggGGGG',
-    'GGGGGGggggGGGGGG',
-    'GGGGGGGGGGGGGGGG',
-    'GGGGGGGGGGGGGGGG',
-  ],
-  'bg-berry': [
-    'pppppppppppppppp',
-    'ppwpppppPpppppwp',
-    'pppppppppppppppp',
-    'ppppPpppppppPppp',
-    'pppppppppppppppp',
-    'pPppppppppppppPp',
-    'ppppppppwppppppp',
-    'PPPPppppppppPPPP',
-    'PPPggPPPPPPggPPP',
-    'PPgrrgPPPPgrrgPP',
-    'PPgrrgPPPPgrrgPP',
-    'PPPggPPPPPPggPPP',
-    'PPPPPPPPPPPPPPPP',
-    'PPPrPPPPPPPrPPPP',
-    'PPPPPPPPPPPPPPPP',
-    'PPPPPPPPPPPPPPPP',
-  ],
-  'bg-library': [
-    'dddddddddddddddd',
-    'dCCCCCCCCCCCCCCd',
-    'dCrrCggCbbCmmCCd',
-    'dCrrCggCbbCmmCCd',
-    'dCrrCggCbbCmmCCd',
-    'dCCCCCCCCCCCCCCd',
-    'dccccccccccccccd',
-    'dCyyCrrCggCbbCCd',
-    'dCyyCrrCggCbbCCd',
-    'dCyyCrrCggCbbCCd',
-    'dCCCCCCCCCCCCCCd',
-    'dccccccccccccccd',
-    'dCbbCmmCyyCrrCCd',
-    'dCbbCmmCyyCrrCCd',
-    'dCCCCCCCCCCCCCCd',
-    'dddddddddddddddd',
-  ],
-  'bg-star': [
-    'NNNNNNNNNNNNNNNN',
-    'NNkNNNNNNNNkyyNN',
-    'NNNNNNNNNNkyyyNN',
-    'NNNNNNwNNNyyyNNN',
-    'NNNNNNNNNNyyyyNN',
-    'NNNwNNNNNNNyykNN',
-    'NNNNNNNNNNNNNNNN',
-    'nnnnnnnnnnnnnnnn',
-    'nnnknnnnnnnwnnnn',
-    'nnnnnnnnnnnnnnnn',
-    'nnnnnnknnnnnnnnn',
-    'nnnnnnnnnnnnknnn',
-    'nnnnnnnnnnnnnnnn',
-    'nnBnnnnnnnnnnBnn',
-    'BBBBnnnnnnnnBBBB',
-    'BBBBBBBBBBBBBBBB',
-  ],
-  'bg-rainbow': [
-    'ssssssssssssssss',
-    'ssssrrrrrrrrssss',
-    'ssrrPPPPPPPPrrss',
-    'srPPyyyyyyyyPPrs',
-    'rPyyggggggggyyPr',
-    'PyggbbbbbbbbggyP',
-    'ygbbssssssssbbyg',
-    'gbbswwwsswwwsbbg',
-    'bbswwwwwswwwwwsb',
-    'bswwwwwwwwwwwwsb',
-    'gggggggggggggggg',
-    'llggggggggggggll',
-    'gggggggygggggggg',
-    'gggPgggggggPgggg',
-    'GGGGggggggggGGGG',
-    'GGGGGGGGGGGGGGGG',
-  ],
-};
-
 export function skillSvg(key: SkillKey): string {
-  const pal = {...PAL, O: '#3f7c26'};
-  const bg: Record<SkillKey, string> = {berry: '#fde8ee', growth: '#ebf7da', hint: '#e3f1fb', daily: '#fff6db'};
-  return `<svg class="shop-svg pixel-art" viewBox="0 0 160 160" aria-hidden="true"><rect width="160" height="160" rx="22" fill="${bg[key]}"/>${pxGrid(SKILL_SPRITES[key], pal, 0, 0, 10)}</svg>`;
+  return skillIconSvg(key);
 }
 
 export function levelOf(xp: number): LevelInfo {
@@ -594,45 +261,12 @@ export function equipItem(s: State, id: string): boolean {
   return true;
 }
 
-/** 모자·소품 도트 오버레이 SVG (viewBox 0 0 200 200, bbo-cheer.png 비율 기준). */
+/** 모자·소품 도트 오버레이 SVG (viewBox 0 0 200 200, 40×40 도트 뽀짝이 기준). */
 export function overlaySvg(id: string): string {
-  const sp = ITEM_SPRITES[id];
-  if (!sp) return '';
-  return pxGrid(sp.rows, PAL, sp.ox, sp.oy, sp.cell);
+  return overlayFrontSvg(id);
 }
 
 /** 상점 카드용 도트 아이콘 SVG. */
 export function previewSvg(item: BboItem): string {
-  if (item.slot === 'bg') {
-    const grid = BG_SPRITES[item.id] ?? BG_SPRITES['bg-meadow'];
-    return `<svg class="shop-svg pixel-art" viewBox="0 0 160 160" aria-hidden="true"><clipPath id="cp-${item.id}"><rect width="160" height="160" rx="22"/></clipPath><g clip-path="url(#cp-${item.id})">${pxGrid(grid, PAL, 0, 0, 10)}</g></svg>`;
-  }
-  if (item.id === 'hat-none' || item.id === 'acc-none') {
-    const basic: readonly string[] = [
-      '................',
-      '.....oo..oo.....',
-      '....oGgoogGo....',
-      '...oGlggglgGo...',
-      '....ooGooGoo....',
-      '...ooorrrrooo...',
-      '..orrpprrrrrro..',
-      '..orrwprrrrrro..',
-      '..orrrrrrrrrRo..',
-      '...orrrrrrRRo...',
-      '....orrrrRRo....',
-      '.....orRRRo.....',
-      '......oooo......',
-      '................',
-      '................',
-      '................',
-    ];
-    return `<svg class="shop-svg pixel-art" viewBox="0 0 160 160" aria-hidden="true"><rect width="160" height="160" rx="22" fill="#fff6e0"/>${pxGrid(basic, PAL, 0, 10, 10)}</svg>`;
-  }
-  const sp = ITEM_SPRITES[item.id];
-  if (!sp) return '<svg class="shop-svg pixel-art" viewBox="0 0 160 160" aria-hidden="true"></svg>';
-  const cols = sp.rows[0].length, rows = sp.rows.length;
-  const cell = Math.floor(136 / Math.max(cols, rows));
-  const ox = Math.floor((160 - cols * cell) / 2);
-  const oy = Math.floor((160 - rows * cell) / 2);
-  return `<svg class="shop-svg pixel-art" viewBox="0 0 160 160" aria-hidden="true">${pxGrid(sp.rows, PAL, ox, oy, cell)}</svg>`;
+  return itemPreviewSvg(item.id, item.slot);
 }

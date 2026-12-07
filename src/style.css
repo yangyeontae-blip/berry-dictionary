@@ -312,7 +312,20 @@ img.leaf.flip{transform:scaleX(-1)}
 .speak.mini .speak-icon{width:34px;height:34px}
 
 /* ── 글 속 낱말 ── */
-.passage{padding:18px 20px;border-radius:20px;background:#fffdf6;border:3px solid #eedcb6;font-size:21px;line-height:2.1}
+.story-picker{margin:0 0 10px;padding:8px 10px;border-radius:16px;background:#fff8e6;border:2px solid #ecd6a4;display:grid;gap:6px}
+.story-picker-label{font:700 14px var(--brand);color:var(--ink-soft)}
+.story-chips{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.story-chip{flex:none;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:999px;border:2px solid #e6cfa0;background:#fff;font:700 14.5px var(--brand);color:var(--ink);transition:transform .12s,background .12s}
+.story-chip em{font-style:normal;padding:1px 6px;border-radius:999px;background:var(--leaf-soft);color:var(--leaf-dark);font-size:12.5px}
+.story-chip:hover{transform:translateY(-1px);background:#fff4d2}
+.story-chip.on{background:var(--leaf);border-color:var(--leaf-dark);color:#fff}
+.story-chip.on em{background:#fff;color:var(--leaf-dark)}
+.read-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+.read-title-row .page-title{margin:0}
+.story-tag{display:inline-block;padding:2px 10px;border-radius:999px;background:#eef6e4;border:1px solid #c9e0ab;font:700 13.5px var(--brand);font-style:normal;color:var(--leaf-dark)}
+html[data-contrast="on"] .story-picker,html[data-contrast="on"] .story-chip,html[data-contrast="on"] .story-tag{background:#fff;border-color:#000!important;color:#000}
+html[data-contrast="on"] .story-chip.on{background:#000;color:#fff}
+.passage{padding:16px 18px;border-radius:20px;background:#fffdf6;border:3px solid #eedcb6;font-size:19px;line-height:2}
 .passage p{margin:0 0 6px}
 .tok{border:0;background:none;padding:2px 3px;margin:0 -1px;border-radius:8px;font:inherit;line-height:1.5;color:var(--ink);transition:background .12s}
 .tok:hover{background:#fff1b8}

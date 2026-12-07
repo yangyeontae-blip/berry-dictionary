@@ -8,7 +8,7 @@ import {pickHuntTargets, findChangedForm, type HuntTarget} from './hunt';
 import qrcode from 'qrcode-generator';
 import {BASKETS, basketOf, pickSortRound, pickOrderRound, pickPairRound, pickHonorRound, shuffle, type BasketKey, type Pair} from './games';
 import {UNIT5, lessonOf, ORDER_CHART, TEXTBOOK_SORT, STORIES, WRAP_QUIZ, clueOf, type Lesson} from './textbook';
-import {ITEMS, SKILLS, TAB_LABELS, FEED_COST, MAX_SKILL_LV, SKILL_XP_BONUS, levelOf, isOwned, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, upgradeSkill, skillCost, totalSkillLv, feedXpOf, dailyAmountOf, overlaySvg, previewSvg, skillSvg, type BboTab, type SkillKey, type Slot} from './berry';
+import {ITEMS, SKILLS, TAB_LABELS, FEED_COST, MAX_SKILL_LV, SKILL_XP_BONUS, levelOf, isOwned, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, upgradeSkill, skillCost, totalSkillLv, feedXpOf, dailyAmountOf, bboFullSvg, previewSvg, skillSvg, type BboTab, type SkillKey, type Slot} from './berry';
 
 const ART = import.meta.env.BASE_URL + 'art/';
 const app = document.getElementById('app')!;
@@ -130,8 +130,7 @@ function recordHash() {
 }
 
 function bboAvatar(size: 'big' | 'mini' = 'big', pop = false) {
-  const {hat, acc, bg} = state.wear;
-  return `<div class="bbo-stage ${size} ${esc(bg)}${pop ? ' pop' : ''}" aria-hidden="true">${img('bbo-cheer.png', 'bbo-base')}<svg class="bbo-layer" viewBox="0 0 200 200">${overlaySvg(acc)}${overlaySvg(hat)}</svg></div>`;
+  return `<div class="bbo-stage ${size}${pop ? ' pop' : ''}" aria-hidden="true">${bboFullSvg(state.wear)}</div>`;
 }
 function frame(v: View) {
   const lv = levelOf(state.xp);
@@ -1111,21 +1110,34 @@ function lookupToken(tok: string): {base: string; how: 'same' | 'base' | 'partic
 }
 function readPage(code?: string) {
   const fromLink = code ? decodeText(code) : null;
-  const doc = fromLink ?? (readDoc ?? SAMPLE);
+  const doc = fromLink ?? (readDoc ?? STORIES[0]);
   readDoc = doc;
+  const activeStory = STORIES.find(s => s.t === doc.t && s.x === doc.x);
   const sentences = doc.x.split(/(?<=[.!?。])\s+/);
   const tokens = (s: string) => s.split(/(\s+)/).map(t => /\s/.test(t) ? t : `<button class="tok" data-tok="${esc(t)}">${esc(t)}</button>`).join('');
   frame({mode: 'read',
-    left: `<div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}글 속 낱말 찾기</span><span>${img('ic-leaf.png', 'leaf flip')}</span></div>
-      <h2 class="page-title">${esc(doc.t)}</h2>
+    left: `<div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}글 속 낱말 찾기</span><span>교과서 연계 지문 ${STORIES.length}편${img('ic-leaf.png', 'leaf flip')}</span></div>
+      <div class="story-picker" aria-label="교과서 연계 지문 고르기">
+        <span class="story-picker-label">교과서 지문 골라 읽기</span>
+        <div class="story-chips">${STORIES.map((s, i) => `<button type="button" class="story-chip${activeStory === s ? ' on' : ''}" data-story="${i}"><em>${esc(s.tag.split(' · ')[0])}</em>${esc(s.t)}</button>`).join('')}</div>
+      </div>
+      <div class="read-title-row"><h2 class="page-title">${esc(doc.t)}</h2>${activeStory ? `<span class="story-tag">${esc(activeStory.tag)}</span>` : ''}</div>
       <div class="passage">${sentences.map((s, i) => `<p data-sent="${i}">${tokens(s)}</p>`).join('')}</div>
       <p class="tip-text">${img('ic-leaf.png', 'leaf')}글을 읽다가 뜻을 모르는 낱말을 콕 눌러 보세요.</p>
-      <details class="own-text"><summary>다른 글 넣기</summary>
+      <details class="own-text"><summary>다른 글 직접 넣기</summary>
         <label class="field">제목<input id="read-title" maxlength="30" value="${esc(doc.t)}"></label>
         <label class="field">글(교과서 문단을 붙여 넣어도 돼요)<textarea id="read-text" rows="6" maxlength="1200">${esc(doc.x)}</textarea></label>
         <div class="next-row"><button class="big-button leaf" id="read-open">이 글 펼치기</button><button class="big-button cream" id="read-share">아이들에게 보낼 주소</button></div>
         <input class="share-url" readonly hidden></details>`,
     right: `<div class="read-panel"><div class="peek">${img('bbo-read.png', 'peek-bbo')}<p class="bubble">모르는 낱말을<br>눌러 볼래?</p></div></div>`});
+  app.querySelectorAll<HTMLButtonElement>('[data-story]').forEach(b => b.onclick = () => {
+    const s = STORIES[+b.dataset.story!];
+    if (!s) return;
+    chime('pop');
+    readDoc = {t: s.t, x: s.x};
+    history.replaceState(null, '', '#read');
+    readPage();
+  });
   app.querySelectorAll<HTMLButtonElement>('[data-tok]').forEach(b => b.onclick = () => {
     app.querySelectorAll('.tok.on').forEach(x => x.classList.remove('on')); b.classList.add('on');
     const sent = b.closest('p')!.textContent ?? '';
@@ -1150,9 +1162,16 @@ async function readLookup(tok: string, sentence: string) {
   const hit = lookupToken(tok), word = tok.replace(/[^가-힣]/g, '');
   if (!hit) { chime('no'); panel.innerHTML = `<p class="empty">${img('bbo-think.png', 'empty-bbo')}<span>‘${esc(word || tok)}’는 이 사전에 없어요.<br>이름(사람·땅 이름)이거나 붙여 쓴 말일 수 있어요.</span></p><button class="big-button cream" data-big hidden>${img('ic-book.png', 'btn-icon')}더 큰 사전에서 찾아보기</button><div class="big-dict" hidden></div>`; bigOn().then(on => { const b = panel.querySelector<HTMLButtonElement>('[data-big]'); if (b && on) b.hidden = false; }); panel.querySelector<HTMLButtonElement>('[data-big]')!.onclick = e => bigDict(word, e.currentTarget as HTMLButtonElement); return; }
   chime();
-  const rows = dict.same(hit.base), e = await dict.entry(rows[0].k);
+  const rows = [...dict.same(hit.base)].sort((a, b) => {
+    const pa = ['접사', '어미', '조사'].includes(a.p) ? 2 : a.lv ? 0 : 1;
+    const pb = ['접사', '어미', '조사'].includes(b.p) ? 2 : b.lv ? 0 : 1;
+    return pa - pb || (a.lv || 9) - (b.lv || 9);
+  });
+  const e = await dict.entry(rows[0].k);
   const why = hit.how === 'base' ? `‘${esc(word)}’는 모양이 바뀐 말이에요. 사전에는 기본형(‘-다’로 끝나는 처음 모양) <b>‘${esc(hit.base)}’</b>로 실려 있어요.` : hit.how === 'particle' ? `‘${esc(word)}’에서 뒤에 붙은 ‘${esc(hit.rest!)}’를 떼면 <b>‘${esc(hit.base)}’</b>예요. 사전에는 ‘${esc(hit.base)}’로 찾아요.` : `사전에서 <b>‘${esc(hit.base)}’</b>를 찾아요.`;
-  const senses = rows.length > 1 ? (await Promise.all(rows.map(r => dict.entry(r.k)))).flatMap(en => en.s.map(s => ({en, s}))).slice(0, 8) : e.s.map(s => ({en: e, s}));
+  const senses = rows.length > 1
+    ? (await Promise.all(rows.filter(r => !['접사', '어미', '조사'].includes(r.p)).concat(rows.filter(r => ['접사', '어미', '조사'].includes(r.p))).slice(0, 6).map(r => dict.entry(r.k)))).flatMap(en => en.s.slice(0, 2).map(s => ({en, s}))).slice(0, 8)
+    : e.s.map(s => ({en: e, s}));
   panel.innerHTML = `<div class="hint-card">${img('bbo-magnify.png', 'hint-bbo')}<p>${why}</p></div>
     <p class="ex"><span class="ex-tag">글 속 문장</span><span>${esc(sentence).replace(esc(tok.replace(/[.,!?]+$/, '')), m => `<mark>${m}</mark>`)}</span></p>
     <h3 class="ask">이 글에서는 몇 번 뜻일까요?</h3><p class="tip-text">${img('ic-leaf.png', 'leaf')}뜻을 문장 속 낱말 자리에 넣어 읽어 보고, 말이 되는 뜻을 골라요.</p>
@@ -1438,7 +1457,7 @@ function chartPage() {
 function storiesPage() {
   frame({mode: 'unit5', left: `<div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}베리숲 읽기 글</span><span>9~10차시${img('ic-leaf.png', 'leaf flip')}</span></div>
     <div class="hunt-bbo">${img('bbo-read.png', 'hunt-bbo-art')}<p class="bubble">글을 읽다 모르는 낱말이 나오면<br>① 뜻을 <b>짐작</b>하고<br>② <b>사전</b>으로 확인해요!</p></div>`,
-  right: `<div class="game-cards">${STORIES.map(s => `<div class="game-card gc-honey"><a class="game-main" href="#read=${encodeText(s.t, s.x)}">${img('ic-read.png', 'game-art')}<span><b>${esc(s.t)}</b><small>${esc(s.x.slice(0, 38))}…</small></span></a></div>`).join('')}</div>
+  right: `<div class="game-cards">${STORIES.map(s => `<div class="game-card gc-honey"><a class="game-main" href="#read=${encodeText(s.t, s.x)}">${img('ic-read.png', 'game-art')}<span><em class="story-tag">${esc(s.tag)}</em><b>${esc(s.t)}</b><small>${esc(s.x.slice(0, 38))}…</small></span></a></div>`).join('')}</div>
     <a class="big-button cream" href="#unit5/9">교과서 길로 돌아가기</a>`});
 }
 
