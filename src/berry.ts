@@ -1,7 +1,9 @@
-// 베리 보상 · 뽀짝이 레벨업 · 뽀짝이 꾸미기(모자·소품·배경)
-import type {State, Wear} from './store';
+// 베리 보상 · 뽀짝이 레벨업 · 능력 레벨업 · 뽀짝이 꾸미기(모자·소품·배경)
+import type {Skills, State, Wear} from './store';
 
 export type Slot = keyof Wear;
+export type SkillKey = keyof Skills;
+export type BboTab = 'skill' | Slot;
 
 export type LevelInfo = {
   lv: number;
@@ -21,9 +23,51 @@ export type BboItem = {
   desc: string;
 };
 
+export type BboSkill = {
+  key: SkillKey;
+  name: string;
+  short: string;
+  effect: (lv: number) => string;
+  nextEffect: (nextLv: number) => string;
+};
+
 export const FEED_COST = 2;
 export const FEED_XP = 10;
 export const DAILY_BERRIES = 3;
+export const MAX_SKILL_LV = 5;
+export const SKILL_COSTS = [4, 6, 8, 12, 16] as const;
+export const SKILL_XP_BONUS = 8;
+
+export const SKILLS: readonly BboSkill[] = [
+  {
+    key: 'berry',
+    name: '열매 따기',
+    short: '활동할 때마다 베리를 더 많이 따요',
+    effect: lv => lv ? `지금 효과: 활동마다 베리 +${lv}개 추가` : '아직 배우지 않았어요',
+    nextEffect: n => `Lv.${n}: 활동마다 베리 +${n}개 추가`,
+  },
+  {
+    key: 'growth',
+    name: '쑥쑥 간식',
+    short: '베리 간식을 먹으면 더 쑥쑥 자라요',
+    effect: lv => `지금 효과: 간식 1번에 성장 +${FEED_XP + lv * 3}`,
+    nextEffect: n => `Lv.${n}: 간식 1번에 성장 +${FEED_XP + n * 3}`,
+  },
+  {
+    key: 'hint',
+    name: '탐정 코',
+    short: '찾기 놀이 힌트가 빨라지고 펼치기 점수가 올라요',
+    effect: lv => lv ? `지금 효과: 첫 오답부터 상세 힌트 · 펼치기 +${lv * 5}점` : '아직 배우지 않았어요',
+    nextEffect: n => `Lv.${n}: 첫 오답부터 상세 힌트 · 펼치기 +${n * 5}점`,
+  },
+  {
+    key: 'daily',
+    name: '아침 숲 선물',
+    short: '매일 받는 오늘의 숲 베리가 늘어나요',
+    effect: lv => `지금 효과: 오늘의 숲 베리 ${DAILY_BERRIES + lv}개`,
+    nextEffect: n => `Lv.${n}: 오늘의 숲 베리 ${DAILY_BERRIES + n}개`,
+  },
+];
 
 export const LEVELS: readonly {lv: number; xp: number; name: string}[] = [
   {lv: 1, xp: 0, name: '아기 뽀짝이'},
@@ -61,11 +105,59 @@ export const ITEMS: readonly BboItem[] = [
   {id: 'bg-rainbow', slot: 'bg', name: '무지개 언덕', cost: 22, minLv: 6, desc: '일곱 빛깔 무지개가 뜬 언덕이에요.'},
 ];
 
+export const TAB_LABELS: Record<BboTab, string> = {
+  skill: '능력',
+  hat: '모자',
+  acc: '소품',
+  bg: '배경',
+};
 export const SLOT_LABELS: Record<Slot, string> = {
   hat: '모자',
   acc: '소품',
   bg: '배경',
 };
+
+export function skillCost(lv: number): number | null {
+  return lv >= 0 && lv < MAX_SKILL_LV ? SKILL_COSTS[lv] : null;
+}
+
+export function totalSkillLv(s: State): number {
+  return s.skills.berry + s.skills.growth + s.skills.hint + s.skills.daily;
+}
+
+export function feedXpOf(s: State): number {
+  return FEED_XP + s.skills.growth * 3;
+}
+
+export function dailyAmountOf(s: State): number {
+  return DAILY_BERRIES + s.skills.daily;
+}
+
+/** 뽀짝이 능력 레벨업 (베리 소비 + 경험치 보너스). */
+export function upgradeSkill(s: State, key: SkillKey): {ok: true; skill: BboSkill; nextLv: number; cost: number; leveledUp: boolean; bboLv: number; bboName: string} | {ok: false; reason: 'missing' | 'max' | 'berries'; need?: number} {
+  const skill = SKILLS.find(x => x.key === key);
+  if (!skill) return {ok: false, reason: 'missing'};
+  const cur = s.skills[key];
+  const cost = skillCost(cur);
+  if (cost === null) return {ok: false, reason: 'max'};
+  if (s.berries < cost) return {ok: false, reason: 'berries', need: cost - s.berries};
+  const before = levelOf(s.xp);
+  s.berries -= cost;
+  s.skills[key] = cur + 1;
+  s.xp += SKILL_XP_BONUS;
+  const after = levelOf(s.xp);
+  return {ok: true, skill, nextLv: cur + 1, cost, leveledUp: after.lv > before.lv, bboLv: after.lv, bboName: after.name};
+}
+
+export function skillSvg(key: SkillKey): string {
+  const map: Record<SkillKey, string> = {
+    berry: `<rect width="200" height="200" rx="28" fill="#fde3ea"/><circle cx="100" cy="116" r="46" fill="#e0475b" stroke="#8a1d3d" stroke-width="5"/><circle cx="84" cy="108" r="10" fill="#ff8aa2"/><path d="M100 70 C90 42 64 42 70 64 C78 68 90 70 100 70 Z M100 70 C110 42 136 42 130 64 C122 68 110 70 100 70 Z" fill="#63a845" stroke="#2f5a1e" stroke-width="4"/>`,
+    growth: `<rect width="200" height="200" rx="28" fill="#e6f4cf"/><path d="M100 156 L100 84" stroke="#3f6a28" stroke-width="10" stroke-linecap="round"/><path d="M100 106 C64 96 56 60 88 58 C100 66 102 88 100 106 Z" fill="#7bc456" stroke="#3f6a28" stroke-width="4"/><path d="M100 94 C136 84 146 48 114 46 C100 54 98 76 100 94 Z" fill="#a2db69" stroke="#3f6a28" stroke-width="4"/><polygon points="150,42 155,54 168,55 158,63 161,76 150,69 139,76 142,63 132,55 145,54" fill="#ffd54f" stroke="#8a5a12" stroke-width="3"/>`,
+    hint: `<rect width="200" height="200" rx="28" fill="#dcedf8"/><circle cx="92" cy="92" r="42" fill="#fff" stroke="#2d6a96" stroke-width="8"/><path d="M124 124 L158 158" stroke="#8a5a12" stroke-width="14" stroke-linecap="round"/><circle cx="78" cy="80" r="10" fill="#cfe6f5"/>`,
+    daily: `<rect width="200" height="200" rx="28" fill="#fff4d6"/><rect x="48" y="88" width="104" height="72" rx="12" fill="#f06088" stroke="#8a1d3d" stroke-width="5"/><rect x="40" y="68" width="120" height="26" rx="8" fill="#ff8aa2" stroke="#8a1d3d" stroke-width="5"/><rect x="90" y="68" width="20" height="92" fill="#ffd54f" stroke="#8a5a12" stroke-width="4"/><path d="M100 68 C78 38 56 54 78 68 Z M100 68 C122 38 144 54 122 68 Z" fill="#ffd54f" stroke="#8a5a12" stroke-width="4"/>`,
+  };
+  return `<svg class="shop-svg" viewBox="0 0 200 200" aria-hidden="true">${map[key]}</svg>`;
+}
 
 export function levelOf(xp: number): LevelInfo {
   const safeXp = Math.max(0, Math.floor(xp || 0));
@@ -95,7 +187,7 @@ export function isOwned(s: State, id: string): boolean {
   return item.cost === 0 || s.owned.includes(id);
 }
 
-/** 베리 지급. onceKey가 주어지면 이미 받은 키는 중복 지급하지 않는다. */
+/** 베리 지급. onceKey가 주어지면 이미 받은 키는 중복 지급하지 않는다. 열매 따기 능력 보너스를 함께 준다. */
 export function earnBerries(s: State, amount: number, onceKey?: string): number {
   if (amount <= 0) return 0;
   if (onceKey) {
@@ -103,27 +195,30 @@ export function earnBerries(s: State, amount: number, onceKey?: string): number 
     s.rewarded.push(onceKey);
     if (s.rewarded.length > 400) s.rewarded = s.rewarded.slice(-400);
   }
-  s.berries += amount;
-  return amount;
+  const total = amount + s.skills.berry;
+  s.berries += total;
+  return total;
 }
 
-/** 오늘의 출석 베리 받기 (하루 1회). */
+/** 오늘의 출석 베리 받기 (하루 1회, 아침 숲 선물 능력 보너스 포함). */
 export function claimDailyBerries(s: State, todaySeed: number): number {
   if (s.dailyDay === todaySeed) return 0;
   s.dailyDay = todaySeed;
-  s.berries += DAILY_BERRIES;
-  return DAILY_BERRIES;
+  const total = dailyAmountOf(s);
+  s.berries += total;
+  return total;
 }
 
-/** 베리 간식을 주어 뽀짝이 경험치를 올리고 레벨업 여부를 돌려준다. */
-export function feedBbo(s: State): {ok: true; leveledUp: boolean; prevLv: number; nextLv: number; name: string} | {ok: false; reason: 'berries' | 'max'} {
+/** 베리 간식을 주어 뽀짝이 경험치를 올리고 레벨업 여부를 돌려준다(쑥쑥 간식 능력 반영). */
+export function feedBbo(s: State): {ok: true; gained: number; leveledUp: boolean; prevLv: number; nextLv: number; name: string} | {ok: false; reason: 'berries' | 'max'} {
   const before = levelOf(s.xp);
   if (before.next === null) return {ok: false, reason: 'max'};
   if (s.berries < FEED_COST) return {ok: false, reason: 'berries'};
+  const gained = feedXpOf(s);
   s.berries -= FEED_COST;
-  s.xp += FEED_XP;
+  s.xp += gained;
   const after = levelOf(s.xp);
-  return {ok: true, leveledUp: after.lv > before.lv, prevLv: before.lv, nextLv: after.lv, name: after.name};
+  return {ok: true, gained, leveledUp: after.lv > before.lv, prevLv: before.lv, nextLv: after.lv, name: after.name};
 }
 
 /** 아이템 구매(해금) 후 바로 착용한다. */

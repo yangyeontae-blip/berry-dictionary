@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {loadState, saveState} from '../src/store';
-import {ITEMS, FEED_COST, FEED_XP, DAILY_BERRIES, levelOf, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, isOwned, overlaySvg, previewSvg} from '../src/berry';
+import {ITEMS, SKILLS, FEED_COST, FEED_XP, DAILY_BERRIES, SKILL_COSTS, SKILL_XP_BONUS, MAX_SKILL_LV, levelOf, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, isOwned, upgradeSkill, totalSkillLv, feedXpOf, dailyAmountOf, overlaySvg, previewSvg, skillSvg} from '../src/berry';
 
 function memStorage(initial?: Record<string, string>) {
   const map = new Map<string, string>(Object.entries(initial ?? {}));
@@ -83,4 +83,44 @@ test('모든 꾸미기 아이템은 미리보기 SVG와 오버레이를 안전�
       assert.ok(overlaySvg(item.id).length > 0, `${item.id} overlay should be non-empty`);
     }
   }
+});
+
+test('뽀짝이 능력 레벨업은 베리를 소비해 능력을 올리고 실제 보너스·경험치를 적용한다', () => {
+  const storage = memStorage();
+  const s = loadState(storage);
+  earnBerries(s, 30);
+
+  // 열매 따기 Lv.1 업그레이드
+  const up1 = upgradeSkill(s, 'berry');
+  assert.equal(up1.ok, true);
+  if (up1.ok) { assert.equal(up1.nextLv, 1); assert.equal(up1.cost, SKILL_COSTS[0]); }
+  assert.equal(s.skills.berry, 1);
+  assert.equal(s.xp, SKILL_XP_BONUS);
+  // 활동 보상 시 +1 보너스 적용
+  assert.equal(earnBerries(s, 3, 'test:1'), 4);
+
+  // 쑥쑥 간식 Lv.1 → 간식 1회당 XP +13
+  assert.equal(upgradeSkill(s, 'growth').ok, true);
+  assert.equal(feedXpOf(s), FEED_XP + 3);
+  const fed = feedBbo(s);
+  assert.equal(fed.ok, true);
+  if (fed.ok) assert.equal(fed.gained, FEED_XP + 3);
+
+  // 아침 숲 선물 Lv.1 → 출석 베리 4개
+  assert.equal(upgradeSkill(s, 'daily').ok, true);
+  assert.equal(dailyAmountOf(s), DAILY_BERRIES + 1);
+  assert.equal(claimDailyBerries(s, 20261209), DAILY_BERRIES + 1);
+
+  assert.equal(totalSkillLv(s), 3);
+  for (const sk of SKILLS) assert.ok(skillSvg(sk.key).includes('<svg'));
+
+  // 저장·불러오기 왕복 및 최대 레벨 제한 확인
+  saveState(s, storage);
+  const reloaded = loadState(storage);
+  assert.equal(reloaded.skills.berry, 1);
+  assert.equal(reloaded.skills.growth, 1);
+  assert.equal(reloaded.skills.daily, 1);
+  reloaded.skills.hint = MAX_SKILL_LV;
+  const maxed = upgradeSkill(reloaded, 'hint');
+  assert.deepEqual(maxed, {ok: false, reason: 'max'});
 });

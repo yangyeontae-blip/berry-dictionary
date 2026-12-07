@@ -8,7 +8,7 @@ import {pickHuntTargets, findChangedForm, type HuntTarget} from './hunt';
 import qrcode from 'qrcode-generator';
 import {BASKETS, basketOf, pickSortRound, pickOrderRound, pickPairRound, pickHonorRound, shuffle, type BasketKey, type Pair} from './games';
 import {UNIT5, lessonOf, ORDER_CHART, TEXTBOOK_SORT, STORIES, WRAP_QUIZ, clueOf, type Lesson} from './textbook';
-import {ITEMS, SLOT_LABELS, FEED_COST, FEED_XP, DAILY_BERRIES, levelOf, isOwned, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, overlaySvg, previewSvg, type Slot} from './berry';
+import {ITEMS, SKILLS, TAB_LABELS, FEED_COST, MAX_SKILL_LV, SKILL_XP_BONUS, levelOf, isOwned, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, upgradeSkill, skillCost, totalSkillLv, feedXpOf, dailyAmountOf, overlaySvg, previewSvg, skillSvg, type BboTab, type SkillKey, type Slot} from './berry';
 
 const ART = import.meta.env.BASE_URL + 'art/';
 const app = document.getElementById('app')!;
@@ -76,6 +76,35 @@ const TAB_COLORS = ['#f7a8b8', '#ffd98a', '#b9e08c', '#9fd3f0', '#c8b4f0', '#f7c
 function tabs(list: readonly string[], side: string, active?: string, offset = 0) {
   return `<nav class="tabs tabs-${side}" aria-label="첫 자음으로 펼치기">${list.map((c, i) => `<button class="tab${c === active ? ' on' : ''}" style="--tab:${TAB_COLORS[(i + offset) % 7]}" data-cho="${c}" aria-label="${c}으로 시작하는 쪽 펼치기">${c}</button>`).join('')}</nav>`;
 }
+// ── 앱 안 뒤로가기 / 앞으로가기 기록 ──
+const navHash = () => location.hash || '#';
+const navHist: string[] = [navHash()];
+let navIdx = 0;
+let navMoving = false;
+const canBack = () => navIdx > 0;
+const canFwd = () => navIdx < navHist.length - 1;
+function navStep(delta: -1 | 1) {
+  const next = navIdx + delta;
+  if (next < 0 || next >= navHist.length) return;
+  chime('pop');
+  navIdx = next;
+  navMoving = true;
+  const target = navHist[navIdx];
+  if (navHash() === target) { navMoving = false; route(); return; }
+  location.hash = target;
+}
+function recordHash() {
+  const cur = navHash();
+  if (navMoving) { navMoving = false; return; }
+  if (navHist[navIdx] === cur) return;
+  if (navIdx > 0 && navHist[navIdx - 1] === cur) { navIdx--; return; }
+  if (navIdx + 1 < navHist.length && navHist[navIdx + 1] === cur) { navIdx++; return; }
+  navHist.splice(navIdx + 1);
+  navHist.push(cur);
+  if (navHist.length > 60) { navHist.shift(); }
+  navIdx = navHist.length - 1;
+}
+
 function bboAvatar(size: 'big' | 'mini' = 'big', pop = false) {
   const {hat, acc, bg} = state.wear;
   return `<div class="bbo-stage ${size} ${esc(bg)}${pop ? ' pop' : ''}" aria-hidden="true">${img('bbo-cheer.png', 'bbo-base')}<svg class="bbo-layer" viewBox="0 0 200 200">${overlaySvg(acc)}${overlaySvg(hat)}</svg></div>`;
@@ -85,9 +114,15 @@ function frame(v: View) {
   const nav = [['', '낱말 찾기', 'ic-magnify.png'], ['unit5', '교과서', 'ic-book.png'], ['hunt', '찾기 놀이', 'ic-hunt.png'], ['read', '글 읽기', 'ic-read.png'], ['play', '낱말 놀이', 'ic-play.png'], ['pouch', '내 공책', 'ic-notebook.png'], ['bbo', `뽀짝이 Lv.${lv.lv} · ${state.berries}`, 'ic-stamp.png']];
   app.innerHTML = `
   <div class="scene" data-mode="${v.mode}">
-    <header class="sign"><a href="#" class="sign-board" aria-label="첫 화면으로">${img('sign.png', 'sign-art')}<span class="sign-title">베리의 숲 국어사전</span></a>
+    <header class="sign">
+      <div class="hist-nav" aria-label="이전·다음 화면 이동">
+        <button class="hist-btn" data-hist="back" ${canBack() ? '' : 'disabled'} aria-label="뒤로 가기" title="뒤로 가기">◀</button>
+        <button class="hist-btn" data-hist="fwd" ${canFwd() ? '' : 'disabled'} aria-label="앞으로 가기" title="앞으로 가기">▶</button>
+      </div>
+      <a href="#" class="sign-board" aria-label="첫 화면으로">${img('sign.png', 'sign-art')}<span class="sign-title">베리의 숲 국어사전</span></a>
       <button class="sound-toggle" aria-pressed="${state.sound}" aria-label="효과음 ${state.sound ? '끄기' : '켜기'}">${state.sound ? '🔔' : '🔕'}</button>
-      <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말">가</button></header>
+      <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말">가</button>
+    </header>
     <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${to === 'bbo' ? ' bbo-nav' : ''}${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
     <div class="chip-strip" aria-label="첫 자음으로 펼치기">${BASIC_CHO.map((c, i) => `<button class="tab${c === v.tab ? ' on' : ''}" style="--tab:${TAB_COLORS[i % 7]}" data-cho="${c}">${c}</button>`).join('')}</div>
     <main class="book">
@@ -96,8 +131,10 @@ function frame(v: View) {
       <section class="page page-right">${v.right}</section>
       ${tabs(RIGHT_TABS, 'right', v.tab, 7)}
     </main>
-    <footer class="credit">온라인 뜻풀이: 국립국어원 <a href="https://kdict.korean.go.kr/standard/" target="_blank" rel="noopener">표준국어대사전 API</a> · 기본 자료: <a href="https://krdict.korean.go.kr" target="_blank" rel="noopener">한국어기초사전</a>(<a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noopener">CC BY-SA 2.0 KR</a>) · 기록은 이 기기에 저장돼요 · <a href="#teacher">선생님 메뉴</a>${installEvt ? ' · <button class="install">앱으로 설치</button>' : ''}</footer>
+    <footer class="credit">온라인 뜻풀이: 국립국어원 <a href="https://kdict.korean.go.kr/standard/" target="_blank" rel="noopener">표준국어대사전 API</a> · 기본 자료: <a href="https://krdict.korean.go.kr" target="_blank" rel="noopener">한국어기초사전</a>(<a href="https://creativecommons.org/licenses/by-sa/2.0/kr/" target="_blank" rel="noopener">CC BY-SA 2.0 KR</a>) · 기록은 이 기기에 저장돼요 · <a href="#teacher">선생님 안내·메뉴</a>${installEvt ? ' · <button class="install">앱으로 설치</button>' : ''}</footer>
   </div>`;
+  app.querySelector<HTMLButtonElement>('[data-hist="back"]')?.addEventListener('click', () => navStep(-1));
+  app.querySelector<HTMLButtonElement>('[data-hist="fwd"]')?.addEventListener('click', () => navStep(1));
   app.querySelectorAll<HTMLButtonElement>('[data-cho]').forEach(b => b.onclick = () => { chime(); location.hash = 'browse/' + b.dataset.cho; });
   app.querySelector<HTMLButtonElement>('.sound-toggle')!.onclick = () => { state.sound = !state.sound; save(); route(); };
   app.querySelector<HTMLButtonElement>('.view-toggle')!.onclick = () => viewPanel();
@@ -150,7 +187,7 @@ async function home() {
     <a class="big-button cream wide" href="#book">${img('ic-book.png', 'btn-icon')}종이 사전처럼 넘겨 보기 <span aria-hidden="true">▸</span></a>
     <a class="big-button honey wide" href="#read">${img('ic-read.png', 'btn-icon')}글 읽다 모르는 낱말 찾기 <span aria-hidden="true">▸</span></a>`,
   right: `
-    <a class="bbo-home-card" href="#bbo">${bboAvatar('mini')}<div class="bbo-home-info"><span class="bbo-lv-tag">Lv.${lv.lv} ${esc(lv.name)}</span><strong class="bbo-berry-line">${img('ic-stamp.png', 'berry-ic')}베리 ${state.berries}개</strong><span class="bbo-home-cta">${dailyReady ? `오늘 베리 +${DAILY_BERRIES} 받기 · 꾸미기 ▸` : '뽀짝이 꾸미기 · 레벨업 ▸'}</span></div></a>
+    <a class="bbo-home-card" href="#bbo">${bboAvatar('mini')}<div class="bbo-home-info"><span class="bbo-lv-tag">Lv.${lv.lv} ${esc(lv.name)}</span><strong class="bbo-berry-line">${img('ic-stamp.png', 'berry-ic')}베리 ${state.berries}개</strong><span class="bbo-home-cta">${dailyReady ? `오늘 베리 +${dailyAmountOf(state)} 받기 · 꾸미기 ▸` : '뽀짝이 꾸미기 · 능력 레벨업 ▸'}</span></div></a>
     <a class="pouch-card" href="#pouch">${img('ic-pouch.png', 'pouch-art')}<span class="pill">내 낱말 공책</span><span class="pill count">${state.pouch.length}개</span></a>
     <div class="tip-row">
       <button class="tip" data-try="먹었어요">${img('ic-leaf.png', 'leaf')}먹었어요 → 먹다</button>
@@ -428,7 +465,7 @@ function answer(b: HTMLButtonElement, ans: string) {
   if (right) { chime('ok'); b.classList.add('right'); setTimeout(() => { h.step++; huntView(); }, 450); return; }
   h.mistakes++; chime('no'); b.classList.add('wrong');
   const hints = [`‘${word}’처럼 ‘-다’로 끝나는 모양을 찾아봐요.`, `‘${word[0]}’를 소리 내어 읽어 봐요. 처음 소리는 ‘${s.cho}’예요.`, `‘${word[0]}’에서 자음 ‘${s.cho}’ 오른쪽이나 아래에 있는 모음을 봐요.`, s.jong ? `‘${word[0]}’ 아래쪽 받침을 살펴봐요.` : `‘${word[0]}’에는 받침이 없어요.`];
-  toast(h.mistakes >= 2 ? hints[h.step] : ['‘-다’로 끝나는 모양을 골라 봐요.', `‘${word[0]}’를 소리 내어 읽어 봐요.`, `‘${word[0]}’에서 자음 옆이나 아래에 있는 모음을 봐요.`, `‘${word[0]}’ 맨 아래를 봐요.`][h.step]);
+  toast(h.mistakes >= 2 || state.skills.hint >= 1 ? hints[h.step] : ['‘-다’로 끝나는 모양을 골라 봐요.', `‘${word[0]}’를 소리 내어 읽어 봐요.`, `‘${word[0]}’에서 자음 옆이나 아래에 있는 모음을 봐요.`, `‘${word[0]}’ 맨 아래를 봐요.`][h.step]);
 }
 async function pickWord(b: HTMLButtonElement, k: number) {
   const h = hunt!, t = h.targets[h.i].row;
@@ -461,34 +498,53 @@ function pouch() {
     <a class="big-button leaf" href="#hunt">${img('ic-hunt.png', 'btn-icon')}찾기 놀이 하러 가기</a>`});
 }
 
-// ── 뽀짝이 방: 베리로 간식(레벨업) & 꾸미기(모자·소품·배경) ──
-let bboTab: Slot = 'hat';
-function bboRoom(tab: Slot = bboTab, animate = false) {
+// ── 뽀짝이 방: 베리로 간식(레벨업) · 능력 레벨업 · 꾸미기(모자·소품·배경) ──
+let bboTab: BboTab = 'skill';
+function bboRoom(tab: BboTab = bboTab, animate = false) {
   bboTab = tab;
   const lv = levelOf(state.xp), claimed = state.dailyDay === daySeed();
-  const list = ITEMS.filter(x => x.slot === tab);
-  const slotTabs = (['hat', 'acc', 'bg'] as Slot[]).map(s => `<button class="bbo-tab${s === tab ? ' on' : ''}" data-slot="${s}">${SLOT_LABELS[s]}</button>`).join('');
-  const cards = list.map(item => {
-    const owned = isOwned(state, item.id);
-    const wearing = state.wear[item.slot] === item.id;
-    const isDefault = item.cost === 0;
-    const locked = !owned && lv.lv < item.minLv;
-    const canBuy = !owned && !locked && state.berries >= item.cost;
-    const btn = wearing
-      ? `<button class="shop-btn on" data-equip="${item.id}" ${isDefault ? 'disabled' : ''}>${isDefault ? '✓ 기본 착용' : '✓ 착용 중 (벗기)'}</button>`
-      : owned
-        ? `<button class="shop-btn own" data-equip="${item.id}">입히기</button>`
-        : locked
-          ? `<button class="shop-btn lock" disabled>Lv.${item.minLv}에 열려요</button>`
-          : `<button class="shop-btn buy${canBuy ? '' : ' short'}" data-buy="${item.id}">${img('ic-stamp.png', 'berry-ic-sm')}${item.cost}개로 바꾸기</button>`;
-    return `<div class="shop-card${wearing ? ' on' : ''}${locked ? ' locked' : ''}">
-      <div class="shop-art">${previewSvg(item)}</div>
-      <div class="shop-meta"><b>${esc(item.name)}</b><p class="shop-desc">${esc(item.desc)}</p></div>
-      ${btn}
-    </div>`;
-  }).join('');
+  const feedXp = feedXpOf(state), dailyAmt = dailyAmountOf(state), skTotal = totalSkillLv(state);
+  const tabBtns = (['skill', 'hat', 'acc', 'bg'] as BboTab[]).map(t => `<button class="bbo-tab${t === tab ? ' on' : ''}" data-slot="${t}">${TAB_LABELS[t]}</button>`).join('');
+  const rightContent = tab === 'skill'
+    ? `<div class="shop-grid">${SKILLS.map(sk => {
+        const cur = state.skills[sk.key], cost = skillCost(cur);
+        const maxed = cost === null, canUp = !maxed && state.berries >= cost;
+        const dots = Array.from({length: MAX_SKILL_LV}, (_, i) => `<i class="sk-dot${i < cur ? ' on' : ''}"></i>`).join('');
+        const btn = maxed
+          ? `<button class="shop-btn on" disabled>★ 최고 레벨 (Lv.${MAX_SKILL_LV})</button>`
+          : `<button class="shop-btn buy${canUp ? '' : ' short'}" data-skill="${sk.key}">${img('ic-stamp.png', 'berry-ic-sm')}${cost}개로 Lv.${cur + 1} 업</button>`;
+        return `<div class="shop-card skill-card${cur > 0 ? ' on' : ''}">
+          <div class="shop-art">${skillSvg(sk.key)}</div>
+          <div class="shop-meta">
+            <div class="skill-head"><b>${esc(sk.name)}</b><span class="skill-lv">Lv.${cur}/${MAX_SKILL_LV}</span></div>
+            <div class="skill-dots" aria-hidden="true">${dots}</div>
+            <p class="shop-desc">${esc(sk.effect(cur))}</p>
+            ${!maxed ? `<p class="skill-next">${esc(sk.nextEffect(cur + 1))} (+성장 ${SKILL_XP_BONUS})</p>` : ''}
+          </div>
+          ${btn}
+        </div>`;
+      }).join('')}</div>`
+    : `<div class="shop-grid">${ITEMS.filter(x => x.slot === tab).map(item => {
+        const owned = isOwned(state, item.id);
+        const wearing = state.wear[item.slot] === item.id;
+        const isDefault = item.cost === 0;
+        const locked = !owned && lv.lv < item.minLv;
+        const canBuy = !owned && !locked && state.berries >= item.cost;
+        const btn = wearing
+          ? `<button class="shop-btn on" data-equip="${item.id}" ${isDefault ? 'disabled' : ''}>${isDefault ? '✓ 기본 착용' : '✓ 착용 중 (벗기)'}</button>`
+          : owned
+            ? `<button class="shop-btn own" data-equip="${item.id}">입히기</button>`
+            : locked
+              ? `<button class="shop-btn lock" disabled>Lv.${item.minLv}에 열려요</button>`
+              : `<button class="shop-btn buy${canBuy ? '' : ' short'}" data-buy="${item.id}">${img('ic-stamp.png', 'berry-ic-sm')}${item.cost}개로 바꾸기</button>`;
+        return `<div class="shop-card${wearing ? ' on' : ''}${locked ? ' locked' : ''}">
+          <div class="shop-art">${previewSvg(item)}</div>
+          <div class="shop-meta"><b>${esc(item.name)}</b><p class="shop-desc">${esc(item.desc)}</p></div>
+          ${btn}
+        </div>`;
+      }).join('')}</div>`;
   frame({mode: 'bbo',
-    left: `<div class="guide-words"><span>${img('ic-stamp.png', 'leaf')}뽀짝이 방</span><span>Lv.${lv.lv} · 베리 ${state.berries}개</span></div>
+    left: `<div class="guide-words"><span>${img('ic-stamp.png', 'leaf')}뽀짝이 방</span><span>Lv.${lv.lv} · 능력 ${skTotal}/${MAX_SKILL_LV * SKILLS.length}</span></div>
       <div class="bbo-hero">
         ${bboAvatar('big', animate)}
         <div class="bbo-status">
@@ -501,17 +557,17 @@ function bboRoom(tab: Slot = bboTab, animate = false) {
         </div>
       </div>
       <div class="bbo-actions">
-        <button class="big-button berry" data-feed ${lv.next === null ? 'disabled' : ''}>${img('ic-stamp.png', 'btn-icon')}${lv.next === null ? '최고 레벨 달성!' : `베리 간식 주기 (-${FEED_COST} 베리 · 성장 +${FEED_XP})`}</button>
-        <button class="big-button honey" data-daily ${claimed ? 'disabled' : ''}>${img('ic-flower.png', 'btn-icon')}${claimed ? '오늘의 숲 베리를 받았어요 ✓' : `오늘의 숲 베리 받기 (+${DAILY_BERRIES} 베리)`}</button>
+        <button class="big-button berry" data-feed ${lv.next === null ? 'disabled' : ''}>${img('ic-stamp.png', 'btn-icon')}${lv.next === null ? '최고 레벨 달성!' : `베리 간식 주기 (-${FEED_COST} 베리 · 성장 +${feedXp})`}</button>
+        <button class="big-button honey" data-daily ${claimed ? 'disabled' : ''}>${img('ic-flower.png', 'btn-icon')}${claimed ? '오늘의 숲 베리를 받았어요 ✓' : `오늘의 숲 베리 받기 (+${dailyAmt} 베리)`}</button>
       </div>
       <div class="berry-how">
-        <b>베리 모으는 방법</b>
+        <b>베리 모으는 방법${state.skills.berry ? ` (열매 따기 +${state.skills.berry} 적용 중!)` : ''}</b>
         <p>찾기 놀이 +3 · 낱말 놀이 한 판 +5 · 내 문장 짓기 +3 · 뜻 짐작/퀴즈 +2 · 글 속 낱말 공책 +2 · 공책 담기 +1</p>
       </div>`,
-    right: `<div class="guide-words right"><span>${img('ic-leaf.png', 'leaf')}베리 상점 · 꾸미기</span><span>${state.owned.length}/${ITEMS.filter(x => x.cost > 0).length}개 모음</span></div>
-      <div class="bbo-tabs" role="tablist" aria-label="꾸미기 종류">${slotTabs}</div>
-      <div class="shop-grid">${cards}</div>`});
-  app.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(b => b.onclick = () => { chime('pop'); bboRoom(b.dataset.slot as Slot); });
+    right: `<div class="guide-words right"><span>${img('ic-leaf.png', 'leaf')}능력 레벨업 · 꾸미기</span><span>${tab === 'skill' ? `능력 ${skTotal}/${MAX_SKILL_LV * SKILLS.length}` : `${state.owned.length}/${ITEMS.filter(x => x.cost > 0).length}개 모음`}</span></div>
+      <div class="bbo-tabs" role="tablist" aria-label="뽀짝이 능력과 꾸미기">${tabBtns}</div>
+      ${rightContent}`});
+  app.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(b => b.onclick = () => { chime('pop'); bboRoom(b.dataset.slot as BboTab); });
   app.querySelector<HTMLButtonElement>('[data-daily]')?.addEventListener('click', () => {
     const got = claimDailyBerries(state, daySeed());
     if (!got) return toast('오늘의 숲 베리는 이미 받았어요! 내일 또 만나요.');
@@ -530,15 +586,28 @@ function bboRoom(tab: Slot = bboTab, animate = false) {
       confetti();
       toast(`축하해요! 뽀짝이가 Lv.${res.nextLv} ‘${res.name}’로 레벨업했어요!`, 'ok');
     } else {
-      toast(`냠냠! 뽀짝이 성장이 +${FEED_XP} 올랐어요!`, 'ok');
+      toast(`냠냠! 뽀짝이 성장이 +${res.gained} 올랐어요!`, 'ok');
     }
+    bboRoom(bboTab, true);
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-skill]').forEach(b => b.onclick = () => {
+    const res = upgradeSkill(state, b.dataset.skill as SkillKey);
+    if (!res.ok) {
+      chime('no');
+      if (res.reason === 'berries') return toast(`베리가 ${res.need}개 더 필요해요! 놀이나 낱말 찾기로 모아 봐요.`);
+      return;
+    }
+    save(); chime('ok'); confetti();
+    toast(res.leveledUp
+      ? `‘${res.skill.name}’ Lv.${res.nextLv} 업! 뽀짝이도 Lv.${res.bboLv} ‘${res.bboName}’가 되었어요!`
+      : `‘${res.skill.name}’ 능력이 Lv.${res.nextLv}로 올랐어요! (+성장 ${SKILL_XP_BONUS})`, 'ok');
     bboRoom(bboTab, true);
   });
   app.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach(b => b.onclick = () => {
     const res = buyItem(state, b.dataset.buy!);
     if (!res.ok) {
       chime('no');
-      if (res.reason === 'level') return toast(`뽀짝이 Lv.${res.need}이 되면 열려요! 베리 간식을 줘서 레벨업해 봐요.`);
+      if (res.reason === 'level') return toast(`뽀짝이 Lv.${res.need}이 되면 열려요! 베리 간식이나 능력 업으로 레벨업해 봐요.`);
       if (res.reason === 'berries') return toast(`베리가 ${res.need}개 더 필요해요! 놀이나 낱말 찾기로 모아 봐요.`);
       return;
     }
@@ -548,10 +617,11 @@ function bboRoom(tab: Slot = bboTab, animate = false) {
   });
   app.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach(b => b.onclick = () => {
     const id = b.dataset.equip!;
-    const before = state.wear[bboTab];
+    const slot = bboTab as Slot;
+    const before = state.wear[slot];
     if (!equipItem(state, id)) return;
     save(); chime('pop');
-    const now = state.wear[bboTab];
+    const now = state.wear[slot];
     toast(now === before ? '' : now.endsWith('-none') || now === 'bg-meadow' ? '기본 모습으로 바꿨어요.' : '뽀짝이가 멋지게 갈아입었어요!', 'ok');
     bboRoom(bboTab, true);
   });
@@ -571,9 +641,34 @@ const LESSON = [
   ['전개② 15분', '글 속 낱말 찾기: 왼쪽 ②에 교과서 문단을 넣어 주소를 보내면, 아이들이 모르는 낱말 → 기본형 → 문맥에 맞는 뜻을 골라 각자 낱말 공책에 모아요', '#read', '[4국04-02]'],
   ['정리 5분', '낱말 공책의 ‘내 문장’ 발표하기 · 반대말/높임말 놀이로 마무리', '#pouch', '[4국04-01] [4국04-04]'],
 ];
+const STANDARDS = [
+  {
+    code: '[4국04-02]',
+    text: '국어사전에서 낱말을 찾는 방법을 알고, 이를 활용하여 낱말의 뜻을 확인한다.',
+    links: '낱말 찾기(기본형·철자 도우미), 종이 사전 넘기기·한 번에 펼치기, 사전 차례 줄 세우기, 사전 찾기 놀이, 글 속 낱말 찾기, 낱말 바구니·내 기준으로 나누기, 나만의 국어사전, 모둠 사전 게임, 교과서 길(1~13차시)',
+  },
+  {
+    code: '[4국04-01]',
+    text: '단어와 단어 사이의 의미 관계를 파악한다.',
+    links: '반대말·비슷한말 짝 찾기, 낱말 카드의 비슷한말·반대말 연결, 교과서 길 11~12차시',
+  },
+  {
+    code: '[4국04-04]',
+    text: '언어 예절을 지키며 상황에 맞게 높임 표현을 사용한다.',
+    links: '높임말 바꾸기 놀이, 교과서 길 13차시 마무리(4단원 복습)',
+  },
+];
 function teacher() {
   const base = location.origin + location.pathname;
-  frame({mode: 'teacher', left: `<h2 class="page-title">선생님 메뉴</h2>
+  frame({mode: 'teacher', left: `<h2 class="page-title">선생님 안내 · 메뉴</h2>
+    <section class="t-card t-guide"><h3>선생님 안내사항</h3>
+      <ul class="t-notes">
+        <li><b>학생 화면 설계:</b> 아이들이 보는 화면에서는 성취기준 번호를 드러내지 않고, 놀이와 탐험 중심의 쉬운 안내로 구성했습니다.</li>
+        <li><b>어휘 수준과 안전성:</b> 국립국어원 한국어기초사전의 초등 어휘(1~4등급)와 교과서 낱말을 중심으로 구성하고 어른용 뜻·예문을 걸렀으며, 사전에 없는 낱말은 표준국어대사전 API로 보완합니다.</li>
+        <li><b>베리 보상·뽀짝이 성장:</b> 찾기 놀이·낱말 놀이·뜻 짐작·내 문장 짓기 활동으로 베리를 모아 뽀짝이를 꾸미고 레벨업할 수 있습니다.</li>
+        <li><b>개인정보 보호:</b> 낱말 목록과 글은 서버에 저장하지 않고 주소(URL)에만 담기며, 학생 기록은 각 기기 브라우저에만 남습니다.</li>
+      </ul>
+    </section>
     <section class="t-card"><h3>① 낱말 목록으로 찾기 놀이</h3>
     <p class="tip-text">배울 낱말을 한 줄에 하나씩 적으면, 아이들이 그 낱말로 찾기 놀이를 하는 주소가 만들어져요. ‘먹었어요’처럼 바뀐 모양을 적으면 기본형 바꾸기부터 시작해요.</p>
     <label class="field">목록 이름<input id="list-title" maxlength="30" value="이번 주 낱말"></label>
@@ -583,9 +678,15 @@ function teacher() {
     <p class="tip-text">교과서 문단이나 읽기 자료를 붙여 넣으면, 아이들이 그 글에서 모르는 낱말을 눌러 사전을 찾는 주소가 만들어져요(1,200자까지).</p>
     <label class="field">글 제목<input id="text-title" maxlength="30" value="오늘 읽을 글"></label>
     <label class="field">글<textarea id="text-body" rows="6" maxlength="1200" placeholder="여기에 글을 붙여 넣어 주세요."></textarea></label>
-    <button class="big-button cream" id="sample-text">예시 글 넣어 보기</button><button class="big-button leaf" id="make-text">글 주소 만들기</button><div class="share share-text" hidden></div></section>
-    <p class="tip-text">낱말과 글은 서버에 저장하지 않고 주소 안에만 담겨요. 아이 기록은 각 기기에만 남아요.</p>`,
-  right: `<a class="big-button berry" href="#team">${img('ic-hunt.png', 'btn-icon')}모둠 사전 게임(전자칠판) ▸</a>
+    <button class="big-button cream" id="sample-text">예시 글 넣어 보기</button><button class="big-button leaf" id="make-text">글 주소 만들기</button><div class="share share-text" hidden></div></section>`,
+  right: `<section class="t-card std-map"><h3>2022 개정 교육과정 성취기준 연계</h3>
+      <p class="tip-text">초등 국어 3~4학년군 성취기준과 베리의 숲 국어사전 활동의 연계입니다.</p>
+      <ul class="std-list">${STANDARDS.map(s => `<li><div class="std-top"><em class="code">${s.code}</em><strong>${esc(s.text)}</strong></div><p class="std-links"><b>연계 활동:</b> ${esc(s.links)}</p></li>`).join('')}</ul>
+      <details class="std-unit"><summary>교과서 3-2 나 5단원(1~13차시) 성취기준 보기</summary>
+        <ol class="std-unit-list">${UNIT5.map(l => `<li><b>${l.no}차시 · ${esc(l.title)}</b> <em class="code">${l.code}</em><span>${esc(l.book)}</span></li>`).join('')}</ol>
+      </details>
+    </section>
+    <a class="big-button berry" href="#team">${img('ic-hunt.png', 'btn-icon')}모둠 사전 게임(전자칠판) ▸</a>
     <a class="big-button leaf" href="#unit5">${img('ic-book.png', 'btn-icon')}교과서 길: 국어 3-2 나 5단원 13차시별 활동 ▸</a>
     <section class="t-card lesson"><h3>40분 수업 흐름 예시</h3><ol>${LESSON.map(([t, what, to, code]) => `<li><b>${t}</b><span>${what} <em class="code">${code}</em></span><a href="${to}">열기 ▸</a></li>`).join('')}</ol></section>
     <div class="check-list"><p class="tip-text">${img('bbo-read.png', 'hint-bbo')}낱말을 적으면 사전에 있는지 바로 살펴 드려요.</p></div>
@@ -624,7 +725,7 @@ function playHub() {
     <div class="play-hello">${img('bbo-cheer.png', 'play-bbo')}<p class="bubble">사전 놀이터에 온 걸 환영해!<br>한 판 끝낼 때마다<br><b>도장</b>을 하나 줄게!</p></div>
     <p class="tip-text">${img('ic-leaf.png', 'leaf')}놀이가 끝나면 나온 낱말을 눌러 사전에서 뜻을 확인할 수 있어요.</p>
     ${titleTrack()}`,
-  right: `<div class="game-cards">${GAMES.map(g => `<div class="game-card gc-${g.color}"><a href="#${g.to}" class="game-main">${img(g.art, 'game-art')}<span><b>${g.title}</b><small>${g.sub}</small></span><em class="code">${g.code}</em></a>${g.also ? `<a href="#${g.also[0]}" class="game-also">${g.also[1]} ▸</a>` : ''}</div>`).join('')}</div>`});
+  right: `<div class="game-cards">${GAMES.map(g => `<div class="game-card gc-${g.color}"><a href="#${g.to}" class="game-main">${img(g.art, 'game-art')}<span><b>${g.title}</b><small>${g.sub}</small></span></a>${g.also ? `<a href="#${g.also[0]}" class="game-also">${g.also[1]} ▸</a>` : ''}</div>`).join('')}</div>`});
 }
 const PRAISE: Record<string, string> = {open: '사전 펼치기 달인!', 'sort-tb': '교과서 낱말 정리왕!', 'sort-my': '나만의 기준 발견!', clue: '단서 탐정!', wrap: '5단원 마무리 완료!', sort: '바구니 정리왕!', order: '줄 세우기 박사!', 'pair-a': '반대말 탐정!', 'pair-s': '비슷한말 탐정!', honor: '예절 왕!'};
 const TITLES: [number, string][] = [[5, '새싹 탐험가'], [10, '산딸기 탐험가'], [20, '숲속 사전 박사'], [30, '베리숲 사전왕']];
@@ -1034,7 +1135,7 @@ async function bookView(pg = bookAt) {
   }
   book.style.setProperty('--thick-l', String(thick)); book.style.setProperty('--thick-r', String(100 - thick));
   const go = (to: number, dir = to > bookAt ? 'next' : 'prev') => { chime(); book.classList.add('turn-' + dir); setTimeout(() => { if (openGame && !openGame.opened) settle(to); else bookView(to); }, 180); };
-  const settle = (to: number) => { const gg = openGame!; const d = Math.abs(pageOfK(gg.targets[gg.i].k) - to); gg.scores[gg.i] = Math.max(0, Math.round(100 * (1 - d / 60))); gg.opened = true; bookView(to); };
+  const settle = (to: number) => { const gg = openGame!; const d = Math.abs(pageOfK(gg.targets[gg.i].k) - to); gg.scores[gg.i] = Math.min(100, Math.max(0, Math.round(100 * (1 - d / 60))) + state.skills.hint * 5); gg.opened = true; bookView(to); };
   const step = one ? 1 : 2;
   book.querySelectorAll<HTMLButtonElement>('[data-cho]').forEach(b => b.onclick = () => go(pageOfCho(b.dataset.cho!)));
   app.querySelectorAll<HTMLButtonElement>('.chip-strip [data-cho]').forEach(b => b.onclick = () => go(pageOfCho(b.dataset.cho!)));
@@ -1063,7 +1164,7 @@ async function bookView(pg = bookAt) {
   app.querySelector<HTMLButtonElement>('[data-open-next]')?.addEventListener('click', () => { const gg = openGame!; if (gg.i + 1 < gg.targets.length) { gg.i++; gg.opened = false; gg.found = false; bookView(Math.floor(bookPages() / 2)); } else openDone(); });
   book.querySelectorAll<HTMLElement>('.page').forEach(p => p.scrollTo(0, 0));
   window.scrollTo(0, 0);
-  if (!g) history.replaceState(null, '', '#book/' + (bookAt + 1));
+  if (!g) { const nextHash = '#book/' + (bookAt + 1); history.replaceState(null, '', nextHash); navHist[navIdx] = nextHash; }
 }
 function edge(pg: number, last: number, thick: number) {
   return `<div class="paper-nav"><button class="flip-btn" data-flip="-1" ${pg === 0 ? 'disabled' : ''} aria-label="앞 장">◀</button>
@@ -1182,7 +1283,7 @@ function unit5Page(id = '') {
       <span class="ribbon small">${cur.no}차시</span>
       <h2 class="page-title">${esc(cur.title)}</h2>
       <p class="unit-book">${img('ic-book.png', 'leaf')}${esc(cur.book)}${cur.act ? ` · ${esc(cur.act)}` : ''}</p>
-      <p class="bubble unit-goal">${esc(cur.goal)} <em class="code">${cur.code}</em></p>
+      <p class="bubble unit-goal">${esc(cur.goal)}</p>
       <div class="unit-go">${cur.go.map(g => `<a class="big-button ${g.to.startsWith('play') ? 'leaf' : 'honey'}" href="${goHref(g.to)}">${img(g.icon, 'btn-icon')}${esc(g.label)} <span aria-hidden="true">▸</span></a>`).join('')}</div>
       ${cur.words?.length ? `<h3 class="ask">교과서에 나온 낱말 사전에서 찾아보기</h3><div class="rel">${cur.words.map(wordLink).join('')}</div>
       <a class="big-button cream" href="#list=${encodeList(`${cur.no}차시 교과서 낱말`, cur.words.filter(w => dict.has(w) || dict.baseForms(w).length).slice(0, 10))}">${img('ic-hunt.png', 'btn-icon')}이 낱말들로 찾기 놀이</a>` : ''}
@@ -1366,6 +1467,7 @@ applyView();
 app.innerHTML = `<div class="loading">${img('bbo-read.png', 'loading-bbo')}<p>사전을 펼치는 중…</p></div>`;
 dict.load().then(() => {
   window.addEventListener('hashchange', () => {
+    recordHash();
     if (!location.hash.startsWith('#hunt')) hunt = location.hash.startsWith('#list=') ? hunt : null;
     if (!location.hash.startsWith('#play/open') && openGame) { openGame = null; bookAt = 0; }
     window.scrollTo(0, 0);

@@ -4,18 +4,22 @@ const KEY = 'berry-dictionary-v1';
 export type Saved = {w: string; n: number; k: number; at: number; my?: string; ctx?: string; sense?: string};
 /** 뽀짝이 착용 꾸미기(모자·소품·배경). */
 export type Wear = {hat: string; acc: string; bg: string};
+/** 뽀짝이 능력 레벨(각 0~5). */
+export type Skills = {berry: number; growth: number; hint: number; daily: number};
 /** font: 글씨 크기(0 보통·1 크게·2 아주 크게), contrast: 고대비, lang: 내 나라 말 뜻(en·vi·ru·mn·ja·th·id·es·fr·ar, ''이면 끔). */
 export type State = {
   pouch: Saved[]; stamps: number; found: string[]; sound: boolean; guesses: number; games: number; notes: number; best: number;
   font: number; contrast: boolean; lang: string; recent: number[];
-  berries: number; xp: number; owned: string[]; wear: Wear; rewarded: string[]; dailyDay: number;
+  berries: number; xp: number; owned: string[]; wear: Wear; skills: Skills; rewarded: string[]; dailyDay: number;
 };
 
 const defaultWear = (): Wear => ({hat: 'hat-none', acc: 'acc-none', bg: 'bg-meadow'});
+const defaultSkills = (): Skills => ({berry: 0, growth: 0, hint: 0, daily: 0});
+const clampSkill = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(5, Math.floor(v))) : 0;
 const blank = (): State => ({
   pouch: [], stamps: 0, found: [], sound: true, guesses: 0, games: 0, notes: 0, best: 0,
   font: 0, contrast: false, lang: '', recent: [],
-  berries: 0, xp: 0, owned: [], wear: defaultWear(), rewarded: [], dailyDay: 0,
+  berries: 0, xp: 0, owned: [], wear: defaultWear(), skills: defaultSkills(), rewarded: [], dailyDay: 0,
 });
 
 export function loadState(storage: Pick<Storage, 'getItem'> | null = safeStorage()): State {
@@ -30,6 +34,7 @@ export function loadState(storage: Pick<Storage, 'getItem'> | null = safeStorage
       ? Math.max(0, Math.floor(s.berries))
       : stamps * 3 + pouch.length;
     const w = s.wear && typeof s.wear === 'object' ? s.wear : {};
+    const sk = s.skills && typeof s.skills === 'object' ? (s.skills as Partial<Skills>) : {};
     return {
       ...blank(), ...s, pouch, stamps,
       found: Array.isArray(s.found) ? s.found.slice(-300) : [],
@@ -41,6 +46,12 @@ export function loadState(storage: Pick<Storage, 'getItem'> | null = safeStorage
         hat: typeof (w as Partial<Wear>).hat === 'string' ? (w as Partial<Wear>).hat! : 'hat-none',
         acc: typeof (w as Partial<Wear>).acc === 'string' ? (w as Partial<Wear>).acc! : 'acc-none',
         bg: typeof (w as Partial<Wear>).bg === 'string' ? (w as Partial<Wear>).bg! : 'bg-meadow',
+      },
+      skills: {
+        berry: clampSkill(sk.berry),
+        growth: clampSkill(sk.growth),
+        hint: clampSkill(sk.hint),
+        daily: clampSkill(sk.daily),
       },
       rewarded: Array.isArray(s.rewarded) ? s.rewarded.filter((x): x is string => typeof x === 'string').slice(-400) : [],
       dailyDay: typeof s.dailyDay === 'number' && Number.isFinite(s.dailyDay) ? s.dailyDay : 0,
