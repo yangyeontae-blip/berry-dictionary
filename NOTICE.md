@@ -17,7 +17,7 @@ https://creativecommons.org/licenses/by-sa/2.0/kr/
 DECK6/korean-elementary-learning-map(MIT, 2022 개정 초등 교육과정 학습 온톨로지)의 정리를 참고해 기능으로 옮겼습니다. 교육과정 원문은 싣지 않았습니다.
 
 ## 글꼴
-- 학교안심 둥근미소(한국교육학술정보원 KERIS, SIL OFL 1.1) — `public/fonts/HakgyoansimDunggeunmiso-*.woff2`
+- 메이플스토리 서체(넥슨) — `public/fonts/LICENSE-Maplestory.txt`
 - 고운돋움(Gowun Dodum, SIL OFL 1.1) — `public/fonts/GowunDodum-Regular.woff`
 - Berry Forest Sans(Noto Sans KR 기반, SIL OFL 1.1) — `public/fonts/LICENSE-NotoSansKR.txt`
 

@@ -9,8 +9,9 @@ export const BG_IDS = new Set([
   'bg-autumn', 'bg-star', 'bg-snow', 'bg-rainbow', 'bg-castle',
 ]);
 
+const VER = '?v=2';
 const pxImg = (file: string) =>
-  `<image href="${BASE}${file}.png" x="0" y="0" width="64" height="64" style="image-rendering:pixelated"/>`;
+  `<image href="${BASE}${file}.png${VER}" x="0" y="0" width="64" height="64" style="image-rendering:pixelated"/>`;
 
 /** 64×64 도트 배경 SVG 조각 */
 export function bgSpriteSvg(id: string): string {

@@ -21,5 +21,5 @@ self.addEventListener('fetch', e => {
   e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(r => {
     if (r.ok && r.type === 'basic') { const copy = r.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
     return r;
-  })));
+  }).catch(() => caches.match(req, {ignoreSearch: true}))));
 });
