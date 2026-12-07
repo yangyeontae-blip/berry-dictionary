@@ -18,6 +18,7 @@ DECK6/korean-elementary-learning-map(MIT, 2022 개정 초등 교육과정 학습
 
 ## 글꼴
 - 메이플스토리 서체(넥슨) — `public/fonts/LICENSE-Maplestory.txt`
+- 나눔스퀘어라운드(네이버, SIL OFL 1.1) — `public/fonts/NanumSquareRound*.woff2`
 - Berry Forest Sans(Noto Sans KR 기반, SIL OFL 1.1) — `public/fonts/LICENSE-NotoSansKR.txt`
 
 ## 그림

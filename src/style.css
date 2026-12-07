@@ -1,10 +1,13 @@
 @font-face{font-family:'Maplestory';src:url('/fonts/Maplestory-Bold.ttf') format('truetype');font-weight:700;font-display:swap}
+@font-face{font-family:'NanumSquareRound';src:url('/fonts/NanumSquareRoundR.woff2') format('woff2');font-weight:400 600;font-display:swap}
+@font-face{font-family:'NanumSquareRound';src:url('/fonts/NanumSquareRoundB.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'NanumSquareRound';src:url('/fonts/NanumSquareRoundEB.woff2') format('woff2');font-weight:800 900;font-display:swap}
 @font-face{font-family:'Berry Forest Sans';src:url('/fonts/berry-forest-sans.woff2') format('woff2');font-weight:100 900;font-display:swap}
 :root{
   --ink:#4a2c12; --ink-soft:#6b4a26; --paper:#fffaf0; --paper-2:#fbf1dc; --honey:#e8b867; --honey-dark:#b9823a;
   --leaf:#5f8a3c; --leaf-dark:#3f6a28; --leaf-soft:#e3f0cf; --berry:#d94468; --berry-dark:#b02c50; --berry-soft:#fde3ea;
   --sky:#4f94c7; --sky-soft:#dcedf8; --plum:#8d63c4; --stone:#8b7a66;
-  --brand:'Maplestory','Jua','Berry Forest Sans',sans-serif; --body:'Berry Forest Sans','Noto Sans KR',system-ui,sans-serif;
+  --brand:'Maplestory','NanumSquareRound','Berry Forest Sans',sans-serif; --body:'NanumSquareRound','Berry Forest Sans','Noto Sans KR',system-ui,sans-serif;
   color-scheme:light;
 }
 *{box-sizing:border-box}
