@@ -743,3 +743,69 @@ sup,sub{font-size:18px}
   .hint-card p{grid-column:1}
   .note-line{flex-wrap:wrap}
 }
+
+/* ── 베리 보상 · 뽀짝이 꾸미기 · 레벨업 ── */
+.menu-item.bbo-nav{background:#fdeef2;border-color:#f0a2b6;color:var(--berry-dark);box-shadow:0 3px 0 #d97f97}
+.menu-item.bbo-nav.on{background:var(--berry);border-color:var(--berry-dark);color:#fff;box-shadow:0 3px 0 var(--berry-dark)}
+.berry-ic{width:24px;height:24px;object-fit:contain;vertical-align:-4px;margin-right:4px}
+.berry-ic-sm{width:20px;height:20px;object-fit:contain;flex:none}
+.bbo-stage{position:relative;border-radius:28px;border:4px solid #fff;box-shadow:0 6px 0 #0000001a,inset 0 0 18px #ffffff66;overflow:hidden;flex:none;display:grid;place-items:center}
+.bbo-stage.big{width:200px;height:200px}
+.bbo-stage.mini{width:118px;height:118px;border-radius:22px}
+.bbo-stage.pop{animation:pop .45s ease-out}
+.bbo-base,.bbo-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.bbo-stage.bg-meadow{background:radial-gradient(circle at 80% 20%,#fff3b0 0 16%,transparent 17%),linear-gradient(#e7f5d2 0 68%,#a4d674 68% 100%)}
+.bbo-stage.bg-berry{background:radial-gradient(circle at 22% 24%,#f7a8b8 0 9%,transparent 10%),radial-gradient(circle at 82% 28%,#f06088 0 7%,transparent 8%),linear-gradient(#fde8ee 0 70%,#f7bfd0 70% 100%)}
+.bbo-stage.bg-library{background:repeating-linear-gradient(90deg,#e9d3aa 0 18px,#dec08f 18px 20px),linear-gradient(#f8ebd2,#e6cb9c);background-blend-mode:multiply}
+.bbo-stage.bg-star{background:radial-gradient(circle at 22% 24%,#fff6b3 0 3%,transparent 4%),radial-gradient(circle at 76% 20%,#ffe066 0 8%,transparent 9%),radial-gradient(circle at 82% 62%,#fff 0 2.5%,transparent 3.5%),radial-gradient(circle at 30% 66%,#fff3b0 0 2.5%,transparent 3.5%),linear-gradient(#24345e,#3c528f)}
+.bbo-stage.bg-rainbow{background:radial-gradient(circle at 50% 100%,transparent 0 42%,#5aa5db 42% 50%,#7bc456 50% 58%,#ffd54f 58% 66%,#f06088 66% 74%,#dcedf8 74% 100%)}
+.bbo-home-card{display:grid;grid-template-columns:118px minmax(0,1fr);gap:14px;align-items:center;margin:0 0 14px;padding:14px 16px;border-radius:26px;background:linear-gradient(135deg,#fffdf6,#fff2d6);border:3px solid #f0c675;text-decoration:none;box-shadow:0 5px 0 #d9b265;transition:transform .12s}
+.bbo-home-card:hover{transform:translateY(-2px)}
+.bbo-home-info{display:grid;gap:6px;min-width:0}
+.bbo-lv-tag{display:inline-block;width:fit-content;max-width:100%;padding:3px 12px;border-radius:999px;background:var(--leaf-soft);color:var(--leaf-dark);font:700 18px var(--brand)}
+.bbo-berry-line{display:flex;align-items:center;font:700 22px var(--brand);color:var(--berry-dark)}
+.bbo-home-cta{font:700 18px var(--brand);color:var(--ink);overflow-wrap:anywhere}
+.bbo-hero{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;padding:16px;border-radius:24px;background:#fffdf6;border:3px solid #eedcb6;box-shadow:0 4px 0 #e5cfa0}
+.bbo-status{display:grid;gap:10px;min-width:0}
+.bbo-lv-pill{display:inline-block;width:fit-content;max-width:100%;padding:5px 16px;border-radius:999px;background:linear-gradient(#fff4c2,#ffe28a);border:2px solid #e6b84c;font:700 20px var(--brand);color:var(--ink)}
+.bbo-berry-big{margin:0;display:flex;align-items:center;gap:4px;font:700 22px var(--brand);color:var(--berry-dark)}
+.bbo-berry-big b{font-size:26px}
+.bbo-xp{display:grid;gap:6px;font-size:18px;color:var(--ink-soft)}
+.bbo-xp progress{width:100%;height:18px;accent-color:var(--leaf)}
+.bbo-actions{display:grid;gap:10px;margin-top:14px}
+.bbo-actions .big-button{width:100%}
+.bbo-actions .big-button:disabled{opacity:.6;cursor:default;transform:none}
+.berry-how{margin-top:14px;padding:14px 16px;border-radius:20px;background:#f4faea;border:2px dashed #b9dc95;display:grid;gap:6px}
+.berry-how b{font:700 18px var(--brand);color:var(--leaf-dark)}
+.berry-how p{margin:0;font-size:18px;line-height:1.55;color:var(--ink-soft);word-break:keep-all}
+.bbo-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.bbo-tab{min-height:48px;padding:8px 12px;border-radius:999px;border:3px solid #ecd3a3;background:#fffaf0;font:700 19px var(--brand);color:var(--ink);box-shadow:0 3px 0 #d9b77d}
+.bbo-tab.on{background:var(--leaf);border-color:var(--leaf-dark);color:#fff;box-shadow:0 3px 0 var(--leaf-dark)}
+.shop-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.shop-card{display:grid;grid-template-rows:auto 1fr auto;gap:8px;padding:12px;border-radius:20px;background:#fffdf6;border:3px solid #ecd9b4;box-shadow:0 4px 0 #e2cba0}
+.shop-card.on{border-color:var(--leaf);background:#f4faea;box-shadow:0 0 0 3px #cfe5b3,0 4px 0 #8fb868}
+.shop-card.locked{background:#f5efe2;border-color:#d8cbb0}
+.shop-art{display:grid;place-items:center;height:86px;border-radius:14px;background:#fff8e8;border:2px solid #f0dfb8}
+.shop-svg{width:76px;height:76px;display:block}
+.shop-meta{display:grid;gap:4px;align-content:start}
+.shop-meta b{font:700 19px var(--brand);color:var(--ink)}
+.shop-desc{margin:0;font-size:18px;line-height:1.4;color:var(--ink-soft);word-break:keep-all}
+.shop-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;width:100%;padding:8px 10px;border-radius:999px;border:0;font:700 18px var(--brand);box-shadow:0 3px 0 #00000024}
+.shop-btn.buy{background:linear-gradient(#ea6a8a,#d94468);color:#fff;box-shadow:0 3px 0 var(--berry-dark)}
+.shop-btn.buy.short{background:#f7d2dc;color:var(--berry-dark);box-shadow:0 3px 0 #d9a0b0}
+.shop-btn.own{background:linear-gradient(#77a64f,#5f8a3c);color:#fff;box-shadow:0 3px 0 var(--leaf-dark)}
+.shop-btn.on{background:#fff;color:var(--leaf-dark);border:3px solid var(--leaf);box-shadow:none}
+.shop-btn.lock{background:#e4dac8;color:#5a4d3c;box-shadow:none;cursor:default}
+.shop-btn:disabled{cursor:default}
+html[data-contrast="on"] .bbo-home-card,html[data-contrast="on"] .bbo-hero,html[data-contrast="on"] .shop-card,html[data-contrast="on"] .berry-how,html[data-contrast="on"] .bbo-tab{background:#fff;border-color:#000!important;color:#000}
+html[data-contrast="on"] .bbo-lv-tag,html[data-contrast="on"] .bbo-lv-pill{background:#fff;color:#000;border:2px solid #000}
+@media (max-width:980px){
+  .menu-item.bbo-nav{grid-column:1/-1}
+}
+@media (max-width:560px){
+  .bbo-home-card{grid-template-columns:96px minmax(0,1fr);gap:10px;padding:12px}
+  .bbo-stage.mini{width:96px;height:96px}
+  .bbo-hero{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .bbo-lv-pill,.bbo-berry-big{justify-self:center}
+  .shop-grid{grid-template-columns:1fr}
+}

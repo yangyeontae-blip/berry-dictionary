@@ -8,6 +8,7 @@ import {pickHuntTargets, findChangedForm, type HuntTarget} from './hunt';
 import qrcode from 'qrcode-generator';
 import {BASKETS, basketOf, pickSortRound, pickOrderRound, pickPairRound, pickHonorRound, shuffle, type BasketKey, type Pair} from './games';
 import {UNIT5, lessonOf, ORDER_CHART, TEXTBOOK_SORT, STORIES, WRAP_QUIZ, clueOf, type Lesson} from './textbook';
+import {ITEMS, SLOT_LABELS, FEED_COST, FEED_XP, DAILY_BERRIES, levelOf, isOwned, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, overlaySvg, previewSvg, type Slot} from './berry';
 
 const ART = import.meta.env.BASE_URL + 'art/';
 const app = document.getElementById('app')!;
@@ -75,14 +76,19 @@ const TAB_COLORS = ['#f7a8b8', '#ffd98a', '#b9e08c', '#9fd3f0', '#c8b4f0', '#f7c
 function tabs(list: readonly string[], side: string, active?: string, offset = 0) {
   return `<nav class="tabs tabs-${side}" aria-label="첫 자음으로 펼치기">${list.map((c, i) => `<button class="tab${c === active ? ' on' : ''}" style="--tab:${TAB_COLORS[(i + offset) % 7]}" data-cho="${c}" aria-label="${c}으로 시작하는 쪽 펼치기">${c}</button>`).join('')}</nav>`;
 }
+function bboAvatar(size: 'big' | 'mini' = 'big', pop = false) {
+  const {hat, acc, bg} = state.wear;
+  return `<div class="bbo-stage ${size} ${esc(bg)}${pop ? ' pop' : ''}" aria-hidden="true">${img('bbo-cheer.png', 'bbo-base')}<svg class="bbo-layer" viewBox="0 0 200 200">${overlaySvg(acc)}${overlaySvg(hat)}</svg></div>`;
+}
 function frame(v: View) {
-  const nav = [['', '낱말 찾기', 'ic-magnify.png'], ['unit5', '교과서', 'ic-book.png'], ['hunt', '찾기 놀이', 'ic-hunt.png'], ['read', '글 읽기', 'ic-read.png'], ['play', '낱말 놀이', 'ic-play.png'], ['pouch', '내 공책', 'ic-notebook.png']];
+  const lv = levelOf(state.xp);
+  const nav = [['', '낱말 찾기', 'ic-magnify.png'], ['unit5', '교과서', 'ic-book.png'], ['hunt', '찾기 놀이', 'ic-hunt.png'], ['read', '글 읽기', 'ic-read.png'], ['play', '낱말 놀이', 'ic-play.png'], ['pouch', '내 공책', 'ic-notebook.png'], ['bbo', `뽀짝이 Lv.${lv.lv} · ${state.berries}`, 'ic-stamp.png']];
   app.innerHTML = `
   <div class="scene" data-mode="${v.mode}">
     <header class="sign"><a href="#" class="sign-board" aria-label="첫 화면으로">${img('sign.png', 'sign-art')}<span class="sign-title">베리의 숲 국어사전</span></a>
       <button class="sound-toggle" aria-pressed="${state.sound}" aria-label="효과음 ${state.sound ? '끄기' : '켜기'}">${state.sound ? '🔔' : '🔕'}</button>
       <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말">가</button></header>
-    <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
+    <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${to === 'bbo' ? ' bbo-nav' : ''}${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
     <div class="chip-strip" aria-label="첫 자음으로 펼치기">${BASIC_CHO.map((c, i) => `<button class="tab${c === v.tab ? ' on' : ''}" style="--tab:${TAB_COLORS[i % 7]}" data-cho="${c}">${c}</button>`).join('')}</div>
     <main class="book">
       ${tabs(LEFT_TABS, 'left', v.tab)}
@@ -134,6 +140,7 @@ async function home() {
   const today = pool[daySeed() % pool.length];
   const e = today ? await dict.entry(today.k) : null;
   const stamps = Array.from({length: 5}, (_, i) => img(i < state.stamps % 5 || (state.stamps && state.stamps % 5 === 0) ? 'ic-stamp.png' : 'ic-stamp-empty.png', 'stamp')).join('');
+  const lv = levelOf(state.xp), dailyReady = state.dailyDay !== daySeed();
   frame({mode: 'home', left: `
     <p class="welcome">궁금한 낱말을 쓰고 돋보기를 눌러 뜻을 찾아요.</p>
     ${searchBox()}
@@ -143,7 +150,7 @@ async function home() {
     <a class="big-button cream wide" href="#book">${img('ic-book.png', 'btn-icon')}종이 사전처럼 넘겨 보기 <span aria-hidden="true">▸</span></a>
     <a class="big-button honey wide" href="#read">${img('ic-read.png', 'btn-icon')}글 읽다 모르는 낱말 찾기 <span aria-hidden="true">▸</span></a>`,
   right: `
-    <div class="peek">${img('bbo-peek.png', 'peek-bbo')}<p class="bubble">어떤 낱말을<br>찾아볼까?</p></div>
+    <a class="bbo-home-card" href="#bbo">${bboAvatar('mini')}<div class="bbo-home-info"><span class="bbo-lv-tag">Lv.${lv.lv} ${esc(lv.name)}</span><strong class="bbo-berry-line">${img('ic-stamp.png', 'berry-ic')}베리 ${state.berries}개</strong><span class="bbo-home-cta">${dailyReady ? `오늘 베리 +${DAILY_BERRIES} 받기 · 꾸미기 ▸` : '뽀짝이 꾸미기 · 레벨업 ▸'}</span></div></a>
     <a class="pouch-card" href="#pouch">${img('ic-pouch.png', 'pouch-art')}<span class="pill">내 낱말 공책</span><span class="pill count">${state.pouch.length}개</span></a>
     <div class="tip-row">
       <button class="tip" data-try="먹었어요">${img('ic-leaf.png', 'leaf')}먹었어요 → 먹다</button>
@@ -261,6 +268,10 @@ function wireTapWords() {
   box.addEventListener('click', ev => { const el = (ev.target as HTMLElement).closest<HTMLElement>('.dw'); if (el) open(el); });
   box.addEventListener('keydown', ev => { const el = (ev.target as HTMLElement).closest<HTMLElement>('.dw'); if (el && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); open(el); } });
 }
+function syncNavBerry() {
+  const el = app.querySelector<HTMLElement>('.bbo-nav span');
+  if (el) el.textContent = `뽀짝이 Lv.${levelOf(state.xp).lv} · ${state.berries}`;
+}
 function wireCard(e: Entry, k: number) {
   wireSentence(e, k);
   if (state.lang) showTranslation(k);
@@ -271,7 +282,13 @@ function wireCard(e: Entry, k: number) {
   wireTapWords();
   app.querySelectorAll<HTMLButtonElement>('.rel-word').forEach(b => b.onclick = () => { const s = dict.same(b.dataset.go!); if (s.length) { chime(); location.hash = 'w/' + s[0].k; } else toast('‘' + b.dataset.go + '’는 이 사전에 없어요.'); });
   const pouch = app.querySelector<HTMLButtonElement>('[data-pouch]')!;
-  pouch.onclick = () => { const added = togglePouch(state, {w: e.w, n: e.n, k, at: Date.now()}); save(); chime(added ? 'ok' : 'pop'); if (added) toast('낱말 공책에 담았어요!', 'ok'); route(); };
+  pouch.onclick = () => {
+    const added = togglePouch(state, {w: e.w, n: e.n, k, at: Date.now()});
+    const got = added ? earnBerries(state, 1, 'pouch:' + k) : 0;
+    save(); chime(added ? 'ok' : 'pop');
+    if (added) toast(got ? `낱말 공책에 담았어요! +${got} 베리` : '낱말 공책에 담았어요!', 'ok');
+    route();
+  };
   const guess = app.querySelector<HTMLDivElement>('.guess')!, meanings = app.querySelector<HTMLDivElement>('.meanings')!;
   app.querySelector<HTMLButtonElement>('[data-guess]')!.onclick = () => { guess.hidden = false; meanings.hidden = true; guess.querySelector('textarea')!.focus(); };
   guess.querySelector<HTMLButtonElement>('[data-reveal]')!.onclick = () => {
@@ -279,7 +296,12 @@ function wireCard(e: Entry, k: number) {
     guess.hidden = true; meanings.hidden = false;
     const mine = meanings.querySelector<HTMLDivElement>('.my-guess')!;
     mine.hidden = !text; mine.innerHTML = `<span class="ex-tag">내 짐작</span><span>${esc(text)}</span><em>사전 뜻이랑 어디가 같고 다른지 비교해 봐요!</em>`;
-    if (text) { state.guesses++; save(); chime('ok'); }
+    if (text) {
+      state.guesses++;
+      const got = earnBerries(state, 2, 'guess:' + k);
+      save(); chime('ok'); syncNavBerry();
+      if (got) toast(`뜻을 잘 짐작해 봤어요! +${got} 베리`, 'ok');
+    }
   };
   const quizBtn = app.querySelector<HTMLButtonElement>('[data-quiz]');
   if (quizBtn) quizBtn.onclick = () => {
@@ -288,8 +310,12 @@ function wireCard(e: Entry, k: number) {
     const box = app.querySelector<HTMLDivElement>('.quiz')!; box.hidden = false;
     box.innerHTML = `<p class="quiz-q">${img('bbo-magnify.png', 'quiz-bbo')}<span>이 문장의 <b>${esc(bare(e.w))}</b>는 몇 번 뜻일까요?</span></p><p class="ex"><span>${highlight(q.x, e.w)}</span></p><div class="quiz-options">${e.s.map((s, i) => `<button data-pick="${i}"><b>${i + 1}</b> ${esc(s.d)}</button>`).join('')}</div>`;
     box.querySelectorAll<HTMLButtonElement>('[data-pick]').forEach(b => b.onclick = () => {
-      if (+b.dataset.pick! === q.i) { b.classList.add('right'); chime('ok'); confetti(); toast('맞았어요! 문장에 맞는 뜻을 잘 골랐어요.'); }
-      else { b.classList.add('wrong'); chime('no'); toast('이 뜻을 예문 속 낱말 자리에 넣어 읽어 봐요. 말이 이상하면 다른 뜻이에요!', 'no'); }
+      if (+b.dataset.pick! === q.i) {
+        b.classList.add('right'); chime('ok'); confetti();
+        const got = earnBerries(state, 2, 'quiz:' + k);
+        save(); syncNavBerry();
+        toast(got ? `맞았어요! +${got} 베리를 받았어요!` : '맞았어요! 문장에 맞는 뜻을 잘 골랐어요.', 'ok');
+      } else { b.classList.add('wrong'); chime('no'); toast('이 뜻을 예문 속 낱말 자리에 넣어 읽어 봐요. 말이 이상하면 다른 뜻이에요!', 'no'); }
     });
     box.scrollIntoView({behavior: 'smooth', block: 'nearest'});
   };
@@ -408,13 +434,15 @@ async function pickWord(b: HTMLButtonElement, k: number) {
   const h = hunt!, t = h.targets[h.i].row;
   if (k !== t.k && bare(dict.rows[k].w) !== bare(t.w)) { chime('no'); b.classList.add('wrong'); toast('이 낱말이 아니에요. 쪽 맨 위 낱말을 보고 앞뒤로 넘겨 봐요.'); return; }
   b.classList.add('right'); chime('ok'); confetti();
-  const fresh = stampFound(state, t.w); save();
+  const fresh = stampFound(state, t.w);
+  const got = earnBerries(state, fresh ? 3 : 1);
+  save(); syncNavBerry();
   const e = await dict.entry(t.k), done = h.i + 1 >= h.targets.length;
   const took = Date.now() - h.t0, record = done && !h.listTitle && h.targets.length === 5 && (!state.best || took < state.best);
   if (record) { state.best = took; save(); }
   const right = app.querySelector<HTMLElement>('.page-right')!, left = app.querySelector<HTMLElement>('.page-left')!;
-  left.innerHTML = `<div class="found">${img('bbo-cheer.png', 'found-bbo')}<p class="bubble big">찾았다!</p>${fresh ? `<p class="stamp-get">${img('ic-stamp.png', 'stamp big')}낱말 도장 하나!</p>${titleGet()}` : ''}${done ? `${img('bbo-run.png', 'record-bbo')}<p class="record${record ? ' new' : ''}">${h.targets.length}낱말을 ${clock(took)} 만에 찾았어요!${record ? '<br><b>내 최고 기록!</b> 🏆' : state.best && !h.listTitle ? `<br>내 최고 기록 ${clock(state.best)}` : ''}</p>` : ''}</div>`;
-  right.innerHTML = `${wordCard(e, t.k)}<div class="next-row">${done ? `<a class="big-button leaf" href="#">다 찾았어요! 첫 화면으로</a><button class="big-button honey" data-again>한 번 더 놀기</button>` : `<button class="big-button leaf" data-next>다음 낱말 찾기 ▸</button>`}</div>`;
+  left.innerHTML = `<div class="found">${bboAvatar('mini', true)}<p class="bubble big">찾았다!</p><p class="stamp-get">${img('ic-stamp.png', 'stamp big')}${fresh ? `낱말 도장 하나 + 베리 ${got}개!` : `베리 ${got}개!`} (모두 ${state.berries}개)</p>${fresh ? titleGet() : ''}${done ? `${img('bbo-run.png', 'record-bbo')}<p class="record${record ? ' new' : ''}">${h.targets.length}낱말을 ${clock(took)} 만에 찾았어요!${record ? '<br><b>내 최고 기록!</b> 🏆' : state.best && !h.listTitle ? `<br>내 최고 기록 ${clock(state.best)}` : ''}</p>` : ''}</div>`;
+  right.innerHTML = `${wordCard(e, t.k)}<div class="next-row">${done ? `<a class="big-button berry" href="#bbo">${img('ic-stamp.png', 'btn-icon')}뽀짝이 꾸미기</a><a class="big-button leaf" href="#">첫 화면으로</a><button class="big-button honey" data-again>한 번 더 놀기</button>` : `<button class="big-button leaf" data-next>다음 낱말 찾기 ▸</button>`}</div>`;
   wireCard(e, t.k);
   right.querySelector<HTMLButtonElement>('[data-next]')?.addEventListener('click', async () => { h.i++; await prepareRound(); huntView(); });
   right.querySelector<HTMLButtonElement>('[data-again]')?.addEventListener('click', () => startHunt(h.listTitle ? h.targets.map(x => x.given ?? x.row.w) : undefined, h.listTitle));
@@ -423,13 +451,110 @@ async function pickWord(b: HTMLButtonElement, k: number) {
 
 // ── 낱말 공책(주머니): 담은 낱말, 내가 지은 문장, 글 속에서 찾은 뜻 ──
 function pouch() {
-  const list = state.pouch;
+  const list = state.pouch, lv = levelOf(state.xp);
   frame({mode: 'pouch', left: `<div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}낱말 공책</span><span>${list.length}개${img('ic-leaf.png', 'leaf flip')}</span></div>
     ${list.length ? `<ol class="page-words pouch-list">${list.map(p => `<li><a class="row note-row" href="#w/${p.k}"><b>${esc(bare(p.w))}</b><span class="date">${new Date(p.at).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})}</span>${p.sense ? `<span class="note-line"><i>글 속 뜻</i>${esc(p.sense)}</span>` : ''}${p.ctx ? `<span class="note-line ctx"><i>찾은 문장</i>${esc(p.ctx)}</span>` : ''}${p.my ? `<span class="note-line mine"><i>내 문장</i>${esc(p.my)}</span>` : ''}</a></li>`).join('')}</ol>` : `<p class="empty">${img('bbo-sleep.png', 'empty-bbo')}<span>아직 공책이 비어 있어요.<br>낱말을 찾고 ‘주머니에 담기’나 ‘내 문장 짓기’를 해 보세요.</span></p>`}`,
-  right: `<div class="pouch-big">${img('ic-notebook.png', 'pouch-art big')}<p class="bubble">${myTitle() ? `<b class="my-title">${myTitle()}</b><br>` : ''}찾은 낱말 도장 <b>${state.stamps}</b>개<br>내가 지은 문장 <b>${list.filter(p => p.my).length}</b>개<br>짐작해 본 뜻 <b>${state.guesses}</b>번${state.best ? `<br>빨리 찾기 최고 기록 <b>${clock(state.best)}</b>` : ''}</p></div>
+  right: `<div class="pouch-big">${img('ic-notebook.png', 'pouch-art big')}<p class="bubble">${myTitle() ? `<b class="my-title">${myTitle()}</b><br>` : ''}보유 베리 <b>${state.berries}</b>개 · <b>Lv.${lv.lv}</b><br>찾은 낱말 도장 <b>${state.stamps}</b>개<br>내가 지은 문장 <b>${list.filter(p => p.my).length}</b>개<br>짐작해 본 뜻 <b>${state.guesses}</b>번${state.best ? `<br>빨리 찾기 최고 기록 <b>${clock(state.best)}</b>` : ''}</p></div>
     <div class="stamp-board" aria-label="낱말 도장판">${Array.from({length: 30}, (_, i) => img(i < state.stamps ? 'ic-stamp.png' : 'ic-stamp-empty.png', 'stamp')).join('')}</div>
-    ${state.stamps >= 30 ? '<p class="tip-text">도장판을 다 채웠어요! 정말 멋진 사전 탐험가예요 🎉</p>' : `<p class="tip-text">${img('ic-leaf.png', 'leaf')}찾기 놀이에서 새 낱말을 찾거나 놀이터에서 한 판을 끝내면 도장을 받아요.</p>`}
+    ${state.stamps >= 30 ? '<p class="tip-text">도장판을 다 채웠어요! 정말 멋진 사전 탐험가예요 🎉</p>' : `<p class="tip-text">${img('ic-leaf.png', 'leaf')}찾기 놀이·놀이터·문장 짓기로 베리를 모아 뽀짝이를 꾸미고 레벨업해요.</p>`}
+    <a class="big-button berry" href="#bbo">${img('ic-stamp.png', 'btn-icon')}뽀짝이 꾸미기 · 레벨업 ▸</a>
     <a class="big-button leaf" href="#hunt">${img('ic-hunt.png', 'btn-icon')}찾기 놀이 하러 가기</a>`});
+}
+
+// ── 뽀짝이 방: 베리로 간식(레벨업) & 꾸미기(모자·소품·배경) ──
+let bboTab: Slot = 'hat';
+function bboRoom(tab: Slot = bboTab, animate = false) {
+  bboTab = tab;
+  const lv = levelOf(state.xp), claimed = state.dailyDay === daySeed();
+  const list = ITEMS.filter(x => x.slot === tab);
+  const slotTabs = (['hat', 'acc', 'bg'] as Slot[]).map(s => `<button class="bbo-tab${s === tab ? ' on' : ''}" data-slot="${s}">${SLOT_LABELS[s]}</button>`).join('');
+  const cards = list.map(item => {
+    const owned = isOwned(state, item.id);
+    const wearing = state.wear[item.slot] === item.id;
+    const isDefault = item.cost === 0;
+    const locked = !owned && lv.lv < item.minLv;
+    const canBuy = !owned && !locked && state.berries >= item.cost;
+    const btn = wearing
+      ? `<button class="shop-btn on" data-equip="${item.id}" ${isDefault ? 'disabled' : ''}>${isDefault ? '✓ 기본 착용' : '✓ 착용 중 (벗기)'}</button>`
+      : owned
+        ? `<button class="shop-btn own" data-equip="${item.id}">입히기</button>`
+        : locked
+          ? `<button class="shop-btn lock" disabled>Lv.${item.minLv}에 열려요</button>`
+          : `<button class="shop-btn buy${canBuy ? '' : ' short'}" data-buy="${item.id}">${img('ic-stamp.png', 'berry-ic-sm')}${item.cost}개로 바꾸기</button>`;
+    return `<div class="shop-card${wearing ? ' on' : ''}${locked ? ' locked' : ''}">
+      <div class="shop-art">${previewSvg(item)}</div>
+      <div class="shop-meta"><b>${esc(item.name)}</b><p class="shop-desc">${esc(item.desc)}</p></div>
+      ${btn}
+    </div>`;
+  }).join('');
+  frame({mode: 'bbo',
+    left: `<div class="guide-words"><span>${img('ic-stamp.png', 'leaf')}뽀짝이 방</span><span>Lv.${lv.lv} · 베리 ${state.berries}개</span></div>
+      <div class="bbo-hero">
+        ${bboAvatar('big', animate)}
+        <div class="bbo-status">
+          <span class="bbo-lv-pill">Lv.${lv.lv} ${esc(lv.name)}</span>
+          <p class="bbo-berry-big">${img('ic-stamp.png', 'berry-ic')}보유 베리 <b>${state.berries}</b>개</p>
+          <div class="bbo-xp">
+            <progress max="${lv.max}" value="${lv.progress}"></progress>
+            <span>${lv.next !== null ? `다음 레벨까지 성장 <b>${lv.need}</b> 남았어요` : '최고 레벨에 도달했어요!'}</span>
+          </div>
+        </div>
+      </div>
+      <div class="bbo-actions">
+        <button class="big-button berry" data-feed ${lv.next === null ? 'disabled' : ''}>${img('ic-stamp.png', 'btn-icon')}${lv.next === null ? '최고 레벨 달성!' : `베리 간식 주기 (-${FEED_COST} 베리 · 성장 +${FEED_XP})`}</button>
+        <button class="big-button honey" data-daily ${claimed ? 'disabled' : ''}>${img('ic-flower.png', 'btn-icon')}${claimed ? '오늘의 숲 베리를 받았어요 ✓' : `오늘의 숲 베리 받기 (+${DAILY_BERRIES} 베리)`}</button>
+      </div>
+      <div class="berry-how">
+        <b>베리 모으는 방법</b>
+        <p>찾기 놀이 +3 · 낱말 놀이 한 판 +5 · 내 문장 짓기 +3 · 뜻 짐작/퀴즈 +2 · 글 속 낱말 공책 +2 · 공책 담기 +1</p>
+      </div>`,
+    right: `<div class="guide-words right"><span>${img('ic-leaf.png', 'leaf')}베리 상점 · 꾸미기</span><span>${state.owned.length}/${ITEMS.filter(x => x.cost > 0).length}개 모음</span></div>
+      <div class="bbo-tabs" role="tablist" aria-label="꾸미기 종류">${slotTabs}</div>
+      <div class="shop-grid">${cards}</div>`});
+  app.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(b => b.onclick = () => { chime('pop'); bboRoom(b.dataset.slot as Slot); });
+  app.querySelector<HTMLButtonElement>('[data-daily]')?.addEventListener('click', () => {
+    const got = claimDailyBerries(state, daySeed());
+    if (!got) return toast('오늘의 숲 베리는 이미 받았어요! 내일 또 만나요.');
+    save(); chime('ok'); confetti();
+    toast(`오늘의 숲 베리 +${got}개를 받았어요!`, 'ok');
+    bboRoom(bboTab, true);
+  });
+  app.querySelector<HTMLButtonElement>('[data-feed]')?.addEventListener('click', () => {
+    const res = feedBbo(state);
+    if (!res.ok) {
+      chime('no');
+      return toast(res.reason === 'max' ? '뽀짝이가 이미 최고 레벨이에요!' : `베리가 ${FEED_COST - state.berries}개 더 필요해요! 놀이나 낱말 찾기로 모아 봐요.`);
+    }
+    save(); chime('ok');
+    if (res.leveledUp) {
+      confetti();
+      toast(`축하해요! 뽀짝이가 Lv.${res.nextLv} ‘${res.name}’로 레벨업했어요!`, 'ok');
+    } else {
+      toast(`냠냠! 뽀짝이 성장이 +${FEED_XP} 올랐어요!`, 'ok');
+    }
+    bboRoom(bboTab, true);
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-buy]').forEach(b => b.onclick = () => {
+    const res = buyItem(state, b.dataset.buy!);
+    if (!res.ok) {
+      chime('no');
+      if (res.reason === 'level') return toast(`뽀짝이 Lv.${res.need}이 되면 열려요! 베리 간식을 줘서 레벨업해 봐요.`);
+      if (res.reason === 'berries') return toast(`베리가 ${res.need}개 더 필요해요! 놀이나 낱말 찾기로 모아 봐요.`);
+      return;
+    }
+    save(); chime('ok'); confetti();
+    toast(`‘${res.item.name}’을(를) 얻어서 바로 입혔어요!`, 'ok');
+    bboRoom(bboTab, true);
+  });
+  app.querySelectorAll<HTMLButtonElement>('[data-equip]').forEach(b => b.onclick = () => {
+    const id = b.dataset.equip!;
+    const before = state.wear[bboTab];
+    if (!equipItem(state, id)) return;
+    save(); chime('pop');
+    const now = state.wear[bboTab];
+    toast(now === before ? '' : now.endsWith('-none') || now === 'bg-meadow' ? '기본 모습으로 바꿨어요.' : '뽀짝이가 멋지게 갈아입었어요!', 'ok');
+    bboRoom(bboTab, true);
+  });
 }
 
 // ── 선생님 메뉴: 낱말 목록 주소, 글 보내기 주소(QR), 40분 수업 흐름, 오프라인 ──
@@ -511,12 +636,14 @@ function titleTrack() {
 }
 function myTitle() { return [...TITLES].reverse().find(([n]) => state.stamps >= n)?.[1] ?? ''; }
 function gameDone(kind: string, words: string[]) {
-  state.games = (state.games ?? 0) + 1; state.stamps += 1; save();
+  state.games = (state.games ?? 0) + 1; state.stamps += 1;
+  const got = earnBerries(state, 5);
+  save(); syncNavBerry();
   chime('ok'); confetti();
   const links = [...new Set(words)].map(w => { const r = dict.same(w)[0]; return r ? `<a class="rel-word" href="#w/${r.k}">${esc(bare(w))}</a>` : ''; }).join('');
-  return `<div class="game-done">${img('bbo-cheer.png', 'found-bbo')}<p class="bubble big">${PRAISE[kind] ?? '다 했다!'}</p><p class="stamp-get">${img('ic-stamp.png', 'stamp big')}놀이 도장 하나! (모두 ${state.stamps}개)</p>${titleGet()}
+  return `<div class="game-done">${bboAvatar('mini', true)}<p class="bubble big">${PRAISE[kind] ?? '다 했다!'}</p><p class="stamp-get">${img('ic-stamp.png', 'stamp big')}놀이 도장 하나 + 베리 ${got}개! (모두 ${state.berries}개)</p>${titleGet()}
     ${links ? `<p class="tip-text">${img('ic-leaf.png', 'leaf')}낱말을 눌러 사전에서 뜻을 확인해 봐요.</p><div class="rel">${links}</div>` : ''}
-    <div class="next-row"><button class="big-button leaf" data-again="${kind}">한 판 더 ▸</button><a class="big-button honey" href="#play">다른 놀이 하기</a></div></div>`;
+    <div class="next-row"><a class="big-button berry" href="#bbo">${img('ic-stamp.png', 'btn-icon')}뽀짝이 꾸미기</a><button class="big-button leaf" data-again="${kind}">한 판 더 ▸</button><a class="big-button honey" href="#play">다른 놀이 하기</a></div></div>`;
 }
 function wireAgain() { app.querySelectorAll<HTMLButtonElement>('[data-again]').forEach(b => b.onclick = () => playGame(b.dataset.again!)); }
 let pairsCache: Pair[] | null = null;
@@ -825,16 +952,18 @@ async function readLookup(tok: string, sentence: string) {
     const pick = senses[+b.dataset.sense!], k = dict.same(pick.en.w).find(r => r.n === pick.en.n)?.k ?? rows[0].k;
     const after = panel.querySelector<HTMLElement>('.read-after')!; after.hidden = false;
     after.innerHTML = `<p class="tip-text">${img('bbo-think.png', 'hint-bbo')}고른 뜻을 글 속 문장에 넣어 읽어 봐요. 말이 자연스러우면 잘 고른 거예요!</p><button class="big-button berry" data-note>${img('ic-stamp.png', 'btn-icon')}낱말 공책에 적기</button>`;
-    after.querySelector<HTMLButtonElement>('[data-note]')!.onclick = () => { addNote({w: pick.en.w, n: pick.en.n, k, at: Date.now(), ctx: sentence.slice(0, 160), sense: pick.s.d.slice(0, 160)}); };
+    after.querySelector<HTMLButtonElement>('[data-note]')!.onclick = () => { addNote({w: pick.en.w, n: pick.en.n, k, at: Date.now(), ctx: sentence.slice(0, 160), sense: pick.s.d.slice(0, 160)}, 2, 'ctx:' + k); };
   });
   panel.querySelector<HTMLButtonElement>('[data-hunt]')!.onclick = () => { location.hash = 'list=' + encodeList('글 속 낱말', [word]); };
   panel.scrollIntoView({behavior: 'smooth', block: 'nearest'});
 }
-function addNote(item: Saved) {
+function addNote(item: Saved, bonus = 0, bonusKey?: string) {
   const i = state.pouch.findIndex(p => p.w === item.w && p.n === item.n);
   const prev = i >= 0 ? state.pouch.splice(i, 1)[0] : {};
-  state.pouch.unshift({...prev, ...item}); save();
-  chime('ok'); toast('낱말 공책에 적었어요 📒');
+  state.pouch.unshift({...prev, ...item});
+  const got = bonus ? earnBerries(state, bonus, bonusKey) : 0;
+  save(); syncNavBerry();
+  chime('ok'); toast(got ? `낱말 공책에 적었어요! +${got} 베리` : '낱말 공책에 적었어요 📒', 'ok');
 }
 
 // ── 낱말 공책: 찾은 낱말로 내 문장 짓기 ──
@@ -851,7 +980,7 @@ function wireSentence(e: Entry, k: number) {
     const text = btn.previousElementSibling as HTMLTextAreaElement, v = text.value.trim();
     if (v.length < 4) return toast('문장을 조금 더 길게 써 볼까요?');
     if (!v.includes(bare(e.w)[0])) return toast(`문장 안에 ‘${bare(e.w)}’(또는 바뀐 모양)를 넣어 볼까요?`);
-    addNote({w: e.w, n: e.n, k, at: Date.now(), my: v.slice(0, 120)});
+    addNote({w: e.w, n: e.n, k, at: Date.now(), my: v.slice(0, 120)}, 3, 'mine:' + k);
     state.notes = (state.notes ?? 0) + 1; save();
   };
 }
@@ -923,7 +1052,12 @@ async function bookView(pg = bookAt) {
     const k = +b.dataset.k!;
     if (!openGame) { location.hash = 'w/' + k; return; }
     if (!openGame.opened) return toast('먼저 색인이나 옆면을 한 번 잡아 펼쳐요!');
-    if (k === openGame.targets[openGame.i].k) { if (!openGame.found) { openGame.found = true; stampFound(state, openGame.targets[openGame.i].w); save(); } chime('ok'); confetti(); b.classList.add('right'); toast('찾았어요! 도장 하나!', 'ok'); }
+    if (k === openGame.targets[openGame.i].k) {
+      let got = 0;
+      if (!openGame.found) { openGame.found = true; stampFound(state, openGame.targets[openGame.i].w); got = earnBerries(state, 3); save(); syncNavBerry(); }
+      chime('ok'); confetti(); b.classList.add('right');
+      toast(got ? `찾았어요! 도장 하나 + 베리 ${got}개!` : '찾았어요! 도장 하나!', 'ok');
+    }
     else { chime('no'); shake(b); toast(`이건 ‘${bare(dict.rows[k].w)}’예요. 쪽 위의 길잡이 낱말을 보고 넘겨 봐요.`); }
   });
   app.querySelector<HTMLButtonElement>('[data-open-next]')?.addEventListener('click', () => { const gg = openGame!; if (gg.i + 1 < gg.targets.length) { gg.i++; gg.opened = false; gg.found = false; bookView(Math.floor(bookPages() / 2)); } else openDone(); });
@@ -1211,6 +1345,7 @@ async function route() {
   if (h === 'hunt') { if (!hunt || hunt.listTitle) await startHunt(); else huntView(); return; }
   if (h.startsWith('list=')) { const l = decodeList(h.slice(5)); if (!l) { toast('목록 주소가 망가졌어요.'); return home(); } return startHunt(l.words, l.title); }
   if (h === 'pouch') return pouch();
+  if (h === 'bbo') return bboRoom();
   if (h === 'teacher') return teacher();
   if (h === 'read') return readPage();
   if (h.startsWith('read=')) return readPage(h.slice(5));

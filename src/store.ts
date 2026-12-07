@@ -2,17 +2,49 @@
 const KEY = 'berry-dictionary-v1';
 /** my: 내가 지은 문장, ctx·sense: 글 속에서 찾은 문장과 고른 뜻(낱말 공책). */
 export type Saved = {w: string; n: number; k: number; at: number; my?: string; ctx?: string; sense?: string};
+/** 뽀짝이 착용 꾸미기(모자·소품·배경). */
+export type Wear = {hat: string; acc: string; bg: string};
 /** font: 글씨 크기(0 보통·1 크게·2 아주 크게), contrast: 고대비, lang: 내 나라 말 뜻(en·vi·ru·mn·ja·th·id·es·fr·ar, ''이면 끔). */
-export type State = {pouch: Saved[]; stamps: number; found: string[]; sound: boolean; guesses: number; games: number; notes: number; best: number; font: number; contrast: boolean; lang: string; recent: number[]};
+export type State = {
+  pouch: Saved[]; stamps: number; found: string[]; sound: boolean; guesses: number; games: number; notes: number; best: number;
+  font: number; contrast: boolean; lang: string; recent: number[];
+  berries: number; xp: number; owned: string[]; wear: Wear; rewarded: string[]; dailyDay: number;
+};
 
-const blank = (): State => ({pouch: [], stamps: 0, found: [], sound: true, guesses: 0, games: 0, notes: 0, best: 0, font: 0, contrast: false, lang: '', recent: []});
+const defaultWear = (): Wear => ({hat: 'hat-none', acc: 'acc-none', bg: 'bg-meadow'});
+const blank = (): State => ({
+  pouch: [], stamps: 0, found: [], sound: true, guesses: 0, games: 0, notes: 0, best: 0,
+  font: 0, contrast: false, lang: '', recent: [],
+  berries: 0, xp: 0, owned: [], wear: defaultWear(), rewarded: [], dailyDay: 0,
+});
 
 export function loadState(storage: Pick<Storage, 'getItem'> | null = safeStorage()): State {
   try {
     const raw = storage?.getItem(KEY);
     if (!raw) return blank();
     const s = JSON.parse(raw) as Partial<State>;
-    return {...blank(), ...s, pouch: Array.isArray(s.pouch) ? s.pouch.slice(0, 500) : [], found: Array.isArray(s.found) ? s.found.slice(-300) : [], recent: Array.isArray(s.recent) ? s.recent.filter(n => Number.isInteger(n)).slice(0, 8) : []};
+    const pouch = Array.isArray(s.pouch) ? s.pouch.slice(0, 500) : [];
+    const stamps = typeof s.stamps === 'number' && Number.isFinite(s.stamps) ? Math.max(0, Math.floor(s.stamps)) : 0;
+    // 기존 기록이 있는데 베리 필드가 처음 생긴 경우 기존 도장·공책 기록에 맞춰 환영 베리 지급
+    const migratedBerries = typeof s.berries === 'number' && Number.isFinite(s.berries)
+      ? Math.max(0, Math.floor(s.berries))
+      : stamps * 3 + pouch.length;
+    const w = s.wear && typeof s.wear === 'object' ? s.wear : {};
+    return {
+      ...blank(), ...s, pouch, stamps,
+      found: Array.isArray(s.found) ? s.found.slice(-300) : [],
+      recent: Array.isArray(s.recent) ? s.recent.filter(n => Number.isInteger(n)).slice(0, 8) : [],
+      berries: migratedBerries,
+      xp: typeof s.xp === 'number' && Number.isFinite(s.xp) ? Math.max(0, Math.floor(s.xp)) : 0,
+      owned: Array.isArray(s.owned) ? s.owned.filter((x): x is string => typeof x === 'string').slice(0, 100) : [],
+      wear: {
+        hat: typeof (w as Partial<Wear>).hat === 'string' ? (w as Partial<Wear>).hat! : 'hat-none',
+        acc: typeof (w as Partial<Wear>).acc === 'string' ? (w as Partial<Wear>).acc! : 'acc-none',
+        bg: typeof (w as Partial<Wear>).bg === 'string' ? (w as Partial<Wear>).bg! : 'bg-meadow',
+      },
+      rewarded: Array.isArray(s.rewarded) ? s.rewarded.filter((x): x is string => typeof x === 'string').slice(-400) : [],
+      dailyDay: typeof s.dailyDay === 'number' && Number.isFinite(s.dailyDay) ? s.dailyDay : 0,
+    };
   } catch { return blank(); }
 }
 export function saveState(s: State, storage: Pick<Storage, 'setItem'> | null = safeStorage()) {
