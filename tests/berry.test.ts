@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
 import {loadState, saveState} from '../src/store';
 import {ITEMS, SKILLS, FEED_COST, FEED_XP, DAILY_BERRIES, SKILL_COSTS, SKILL_XP_BONUS, MAX_SKILL_LV, levelOf, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, isOwned, upgradeSkill, totalSkillLv, feedXpOf, dailyAmountOf, bboFullSvg, overlaySvg, previewSvg, skillSvg} from '../src/berry';
-import {PAL, ITEM_SPRITES, ITEM_BACK_SPRITES, SKILL_SPRITES, BG_SPRITES} from '../src/pixel';
+import {BACK_LAYER_IDS} from '../src/pixel';
 
 function memStorage(initial?: Record<string, string>) {
   const map = new Map<string, string>(Object.entries(initial ?? {}));
@@ -75,35 +77,30 @@ test('베리로 꾸미기 아이템을 사고 입히고 벗을 수 있으며 레
   assert.ok(reloaded.owned.includes('hat-leaf'));
 });
 
-test('모든 꾸미기 아이템은 미리보기 SVG와 오버레이를 안전하게 생성한다', () => {
+test('모든 꾸미기 아이템은 미리보기 SVG와 오버레이·64x64 도트 PNG를 안전하게 제공한다', () => {
   assert.ok(ITEMS.length >= 30);
+  const pxDir = join(process.cwd(), 'public', 'art', 'pixel');
+  assert.ok(existsSync(join(pxDir, 'bbo-berry.png')));
+  assert.ok(existsSync(join(pxDir, 'bbo-base.png')));
   for (const item of ITEMS) {
     const svg = previewSvg(item);
     assert.ok(svg.includes('<svg'), `${item.id} preview should be SVG`);
-    if (item.slot !== 'bg' && item.cost > 0) {
+    if (item.slot === 'bg') {
+      assert.ok(existsSync(join(pxDir, `${item.id}.png`)), `missing bg png: ${item.id}`);
+    } else if (item.cost > 0) {
       assert.ok(overlaySvg(item.id).length > 0, `${item.id} overlay should be non-empty`);
-    }
-  }
-  const full = bboFullSvg({hat: 'hat-wizard', acc: 'acc-wings', bg: 'bg-castle'});
-  assert.ok(full.includes('<svg') && full.includes('<rect'));
-  // 모든 도트 스프라이트 행 길이 균일성·팔레트 유효성 검증
-  const checkRows = (name: string, rows: readonly string[]) => {
-    assert.ok(rows.length > 0, `${name} empty`);
-    const w = rows[0].length;
-    for (let y = 0; y < rows.length; y++) {
-      assert.equal(rows[y].length, w, `${name} row ${y} width mismatch (${rows[y].length} !== ${w})`);
-      for (const ch of rows[y]) {
-        assert.ok(ch === '.' || ch in PAL, `${name} row ${y} unknown palette char '${ch}'`);
+      assert.ok(existsSync(join(pxDir, `${item.id}.png`)), `missing overlay png: ${item.id}`);
+      assert.ok(existsSync(join(pxDir, `prev-${item.id}.png`)), `missing preview png: ${item.id}`);
+      if (BACK_LAYER_IDS.has(item.id)) {
+        assert.ok(existsSync(join(pxDir, `${item.id}-back.png`)), `missing back png: ${item.id}`);
       }
     }
-  };
-  for (const [k, sp] of Object.entries(ITEM_SPRITES)) checkRows(`item:${k}`, sp.rows);
-  for (const [k, sp] of Object.entries(ITEM_BACK_SPRITES)) checkRows(`back:${k}`, sp.rows);
-  for (const [k, rows] of Object.entries(SKILL_SPRITES)) checkRows(`skill:${k}`, rows);
-  for (const [k, rows] of Object.entries(BG_SPRITES)) {
-    assert.equal(rows.length, 40, `bg:${k} must be 40 rows`);
-    checkRows(`bg:${k}`, rows);
   }
+  for (const sk of SKILLS) {
+    assert.ok(existsSync(join(pxDir, `skill-${sk.key}.png`)), `missing skill png: ${sk.key}`);
+  }
+  const full = bboFullSvg({hat: 'hat-wizard', acc: 'acc-wings', bg: 'bg-castle'});
+  assert.ok(full.includes('<svg') && full.includes('bbo-base.png') && full.includes('acc-wings-back.png'));
 });
 
 test('뽀짝이 능력 레벨업은 베리를 소비해 능력을 올리고 실제 보너스·경험치를 적용한다', () => {
