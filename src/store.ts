@@ -61,6 +61,16 @@ export function loadState(storage: Pick<Storage, 'getItem'> | null = safeStorage
 export function saveState(s: State, storage: Pick<Storage, 'setItem'> | null = safeStorage()) {
   try { storage?.setItem(KEY, JSON.stringify(s)); } catch { /* 저장 공간이 없어도 사전은 그대로 쓴다 */ }
 }
+/** 공용 크롬북·태블릿 다음 수업 준비: 글씨·고대비·효과음 설정은 유지하고 학생 기록·뽀짝이 진행도만 초기화한다. */
+export function resetStudentProgress(s: State, storage: Pick<Storage, 'setItem'> | null = safeStorage()) {
+  const fresh = blank();
+  fresh.sound = s.sound;
+  fresh.font = s.font;
+  fresh.contrast = s.contrast;
+  fresh.lang = s.lang;
+  Object.assign(s, fresh);
+  saveState(s, storage);
+}
 function safeStorage(): Storage | null { try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; } }
 
 export function inPouch(s: State, w: string, n: number) { return s.pouch.some(p => p.w === w && p.n === n); }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
-import {loadState, saveState} from '../src/store';
+import {loadState, saveState, resetStudentProgress} from '../src/store';
 import {ITEMS, SKILLS, FEED_COST, FEED_XP, DAILY_BERRIES, SKILL_COSTS, SKILL_XP_BONUS, MAX_SKILL_LV, levelOf, earnBerries, claimDailyBerries, feedBbo, buyItem, equipItem, isOwned, upgradeSkill, totalSkillLv, feedXpOf, dailyAmountOf, bboFullSvg, overlaySvg, previewSvg, skillSvg} from '../src/berry';
 import {BACK_LAYER_IDS} from '../src/pixel';
 
@@ -141,4 +141,17 @@ test('뽀짝이 능력 레벨업은 베리를 소비해 능력을 올리고 실�
   reloaded.skills.hint = MAX_SKILL_LV;
   const maxed = upgradeSkill(reloaded, 'hint');
   assert.deepEqual(maxed, {ok: false, reason: 'max'});
+
+  // 공용 기기 기록 초기화: 보기 설정은 유지하고 학생 기록·베리·뽀짝이 진행도만 비운다
+  reloaded.font = 2;
+  reloaded.contrast = true;
+  reloaded.sound = false;
+  resetStudentProgress(reloaded, storage);
+  assert.equal(reloaded.berries, 0);
+  assert.equal(reloaded.xp, 0);
+  assert.equal(reloaded.pouch.length, 0);
+  assert.equal(reloaded.owned.length, 0);
+  assert.equal(reloaded.font, 2);
+  assert.equal(reloaded.contrast, true);
+  assert.equal(reloaded.sound, false);
 });

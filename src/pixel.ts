@@ -9,7 +9,7 @@ export const BG_IDS = new Set([
   'bg-autumn', 'bg-star', 'bg-snow', 'bg-rainbow', 'bg-castle',
 ]);
 
-const VER = '?v=2';
+const VER = '?v=3';
 const pxImg = (file: string) =>
   `<image href="${BASE}${file}.png${VER}" x="0" y="0" width="64" height="64" style="image-rendering:pixelated"/>`;
 

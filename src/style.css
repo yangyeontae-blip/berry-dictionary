@@ -948,27 +948,33 @@ html[data-contrast="on"] .book-home-tag,html[data-contrast="on"] .bbo-lv-tag,htm
 html[data-contrast="on"] .t-qbtn,html[data-contrast="on"] .t-mbtn,html[data-contrast="on"] .t-mini,html[data-contrast="on"] .t-chip,html[data-contrast="on"] .std-list li,html[data-contrast="on"] .std-unit,html[data-contrast="on"] .std-unit-list li{background:#fff;border-color:#000!important;color:#000;box-shadow:none}
 html[data-contrast="on"] .t-mbtn.on{outline:3px solid #000}
 
-/* ── 앱 안 뒤로가기 / 앞으로가기 · 빠른 도구(소리·보기·QR) ── */
-.hist-nav{position:absolute;right:calc(100% + 10px);top:50%;translate:0 -50%;display:flex;gap:8px}
-.tool-nav{position:absolute;left:calc(100% + 10px);top:50%;translate:0 -50%;display:flex;align-items:center;gap:8px}
-.tool-nav .sound-toggle,.tool-nav .view-toggle,.qr-toggle{position:static;right:auto;top:auto;bottom:auto;translate:none;width:44px;height:44px;border-radius:50%;border:3px solid var(--honey);background:var(--paper);font:700 17px/1 var(--brand);color:var(--ink);box-shadow:0 3px 0 var(--honey-dark);display:grid;place-items:center;padding:0}
-.tool-nav .sound-toggle{font-size:19px}
-.qr-toggle{width:52px;border-radius:999px;border-color:var(--leaf);background:#eef8e0;color:var(--leaf-dark);box-shadow:0 3px 0 var(--leaf-dark)}
-.qr-toggle:hover,.tool-nav .sound-toggle:hover,.tool-nav .view-toggle:hover{transform:translateY(-2px)}
-.hist-btn{width:44px;height:44px;border-radius:50%;border:3px solid var(--honey);background:var(--paper);font:700 17px/1 var(--brand);color:var(--ink);box-shadow:0 3px 0 var(--honey-dark);display:grid;place-items:center}
+/* ── 앱 안 뒤로가기 / 앞으로가기 · 도움말 · 빠른 도구(소리·보기·QR·교사) ── */
+.hist-nav{position:absolute;right:calc(100% + 10px);top:50%;translate:0 -50%;display:flex;align-items:center;gap:7px}
+.tool-nav{position:absolute;left:calc(100% + 10px);top:50%;translate:0 -50%;display:flex;align-items:center;gap:7px}
+.tool-nav .sound-toggle,.tool-nav .view-toggle,.qr-toggle,.teacher-toggle,.help-toggle{position:static;right:auto;top:auto;bottom:auto;translate:none;width:42px;height:42px;border-radius:50%;border:3px solid var(--honey);background:var(--paper);font:700 16px/1 var(--brand);color:var(--ink);box-shadow:0 3px 0 var(--honey-dark);display:grid;place-items:center;padding:0;text-decoration:none}
+.tool-nav .sound-toggle{font-size:18px}
+.help-toggle{border-color:#72a9d6;background:#eaf5fd;color:#245a86;box-shadow:0 3px 0 #3f78a8}
+.qr-toggle{width:48px;border-radius:999px;border-color:var(--leaf);background:#eef8e0;color:var(--leaf-dark);box-shadow:0 3px 0 var(--leaf-dark)}
+.teacher-toggle{width:50px;border-radius:999px;border-color:#d89748;background:#fff1d6;color:#7a4310;box-shadow:0 3px 0 #b57629}
+.teacher-toggle.on{background:#c97c18;border-color:#8a4f0a;color:#fff;box-shadow:0 3px 0 #8a4f0a}
+.qr-toggle:hover,.teacher-toggle:hover,.help-toggle:hover,.tool-nav .sound-toggle:hover,.tool-nav .view-toggle:hover{transform:translateY(-2px)}
+.hist-btn{width:42px;height:42px;border-radius:50%;border:3px solid var(--honey);background:var(--paper);font:700 16px/1 var(--brand);color:var(--ink);box-shadow:0 3px 0 var(--honey-dark);display:grid;place-items:center}
 .hist-btn:not(:disabled):hover{transform:translateY(-2px);background:#fff4d6}
 .hist-btn:disabled{opacity:.38;cursor:default;box-shadow:none}
+@media (min-width:981px){
+  .sign{width:min(510px,calc(100% - 430px))}
+}
 @media (min-width:981px) and (max-height:820px){
-  .hist-nav{gap:6px}
-  .tool-nav{gap:6px}
-  .hist-btn,.tool-nav .sound-toggle,.tool-nav .view-toggle{width:38px;height:38px;font-size:16px}
-  .qr-toggle{width:46px;height:38px;font-size:16px}
+  .sign{width:min(430px,calc(100% - 390px),50dvh)}
+  .hist-nav,.tool-nav{gap:5px}
+  .hist-btn,.help-toggle,.tool-nav .sound-toggle,.tool-nav .view-toggle{width:36px;height:36px;font-size:15px}
+  .qr-toggle,.teacher-toggle{width:44px;height:36px;font-size:14.5px}
 }
 @media (max-width:980px){
   .sign{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
-  .hist-nav,.tool-nav{position:static;left:auto;right:auto;translate:none;gap:6px}
-  .hist-btn,.tool-nav .sound-toggle,.tool-nav .view-toggle{width:42px;height:42px;font-size:18px}
-  .qr-toggle{width:50px;height:42px;font-size:18px}
+  .hist-nav,.tool-nav{position:static;left:auto;right:auto;translate:none;gap:5px}
+  .hist-btn,.help-toggle,.tool-nav .sound-toggle,.tool-nav .view-toggle{width:38px;height:38px;font-size:16px}
+  .qr-toggle,.teacher-toggle{width:46px;height:38px;font-size:15px}
 }
 @media (max-width:560px){
   .sign{grid-template-columns:auto 1fr auto;row-gap:6px}
@@ -976,9 +982,9 @@ html[data-contrast="on"] .t-mbtn.on{outline:3px solid #000}
   .hist-nav{grid-column:1;grid-row:2;justify-self:start}
   .tool-nav{grid-column:3;grid-row:2;justify-self:end}
 }
-html[data-contrast="on"] .hist-btn,html[data-contrast="on"] .qr-toggle,html[data-contrast="on"] .tool-nav .sound-toggle,html[data-contrast="on"] .tool-nav .view-toggle{background:#fff;border-color:#000!important;color:#000}
+html[data-contrast="on"] .hist-btn,html[data-contrast="on"] .help-toggle,html[data-contrast="on"] .qr-toggle,html[data-contrast="on"] .teacher-toggle,html[data-contrast="on"] .tool-nav .sound-toggle,html[data-contrast="on"] .tool-nav .view-toggle{background:#fff;border-color:#000!important;color:#000}
 
-/* ── 빠른 QR 코드 창 ── */
+/* ── 빠른 QR 코드 · 30초 사용법 · 검색 지우기 · 피팅 · 공책 검색 · 품사 안내 ── */
 .qr-panel{justify-items:center;text-align:center;gap:10px;padding:18px 22px;width:min(450px,92vw)}
 .qr-panel .page-title{margin:0}
 .qr-desc{margin:0;font-size:16px;line-height:1.45;color:var(--ink-soft);word-break:keep-all}
@@ -988,6 +994,41 @@ html[data-contrast="on"] .hist-btn,html[data-contrast="on"] .qr-toggle,html[data
 .qr-big svg{display:block;width:100%;height:auto}
 .qr-url{width:100%;padding:9px 12px;border-radius:14px;border:2px solid #ecd3a3;background:#fff;font:600 16px/1.3 var(--body);text-align:center;color:var(--ink)}
 .qr-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%}
-.qr-panel .big-button{margin-top:0;flex:1 1 auto;min-width:140px}
+.qr-panel .big-button,.help-panel .big-button{margin-top:0;flex:1 1 auto;min-width:140px}
+.qr-teacher-link{margin-top:2px;font:700 15px var(--brand);color:var(--leaf-dark);text-decoration:none}
+.qr-teacher-link:hover{text-decoration:underline}
 .qr-ic{width:24px;height:24px;flex:none}
-html[data-contrast="on"] .qr-big,html[data-contrast="on"] .qr-url{background:#fff;border-color:#000!important;color:#000;box-shadow:none}
+.help-panel{gap:12px;width:min(520px,92vw)}
+.help-steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.help-steps li{padding:10px 14px;border-radius:16px;background:#fff8e8;border:2px solid #eed6a4;display:grid;gap:3px}
+.help-steps b{font:700 16.5px var(--brand);color:var(--ink)}
+.help-steps span{font-size:15px;line-height:1.45;color:var(--ink-soft);word-break:keep-all}
+.search .search-clear{width:34px;height:34px;flex:none;border-radius:50%;border:0;background:#f3e5c8;color:var(--ink-soft);font:700 20px/1 var(--brand);display:grid;place-items:center;padding:0}
+.search .search-clear:hover{background:#e9d1a3;color:var(--ink)}
+.kind-btn{border:2px solid #00000014;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:transform .12s}
+.kind-btn:hover{transform:translateY(-1px)}
+.kind-btn i{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#ffffffb8;font:700 12px/1 var(--brand)}
+.kind-pop{margin:0;padding:9px 13px;border-radius:14px;background:#fff8e6;border:2px dashed #e2c27f;font-size:15px;line-height:1.5;color:var(--ink);word-break:keep-all}
+.bbo-stage-wrap{display:grid;gap:6px;justify-items:center}
+.try-banner{display:flex;align-items:center;gap:6px;padding:4px 8px 4px 10px;border-radius:999px;background:#fff4c2;border:2px solid #e6b84c;font:700 13.5px var(--brand);color:var(--ink)}
+.try-reset{border:0;border-radius:999px;padding:3px 9px;background:var(--berry);color:#fff;font:700 13px var(--brand)}
+.shop-art{position:relative}
+.try-pill{position:absolute;right:6px;bottom:6px;border:2px solid #d9b77d;border-radius:999px;padding:2px 9px;background:#fffaf0ee;font:700 12.5px var(--brand);color:var(--ink);box-shadow:0 2px 0 #d9b77d}
+.try-pill:hover{background:#fff1cc}
+.try-pill.on{background:var(--berry);border-color:var(--berry-dark);color:#fff;box-shadow:0 2px 0 var(--berry-dark)}
+.shop-card.trying{border-color:var(--berry);box-shadow:0 0 0 3px #f7b3c4,0 4px 0 #d97f97}
+.story-picker-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.story-picker-ctrl{display:flex;align-items:center;gap:5px}
+.story-nav{width:28px;height:28px;border-radius:50%;border:2px solid #e2c58a;background:#fff;font:700 17px/1 var(--brand);color:var(--ink);display:grid;place-items:center;padding:0}
+.story-nav:hover,.story-toggle:hover{background:#fff2ce}
+.story-toggle{padding:3px 10px;border-radius:999px;border:2px solid #e2c58a;background:#fff;font:700 13.5px var(--brand);color:var(--ink-soft)}
+.story-chips.expanded{flex-wrap:wrap;overflow-x:visible}
+.pouch-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.pouch-search{flex:1 1 160px;min-width:0;padding:8px 14px;border-radius:999px;border:2px solid #e6cf9e;background:#fff;font-size:15.5px}
+.pouch-sort{display:flex;gap:5px}
+.sort-pill{padding:6px 12px;border-radius:999px;border:2px solid #e6cf9e;background:#fff;font:700 14.5px var(--brand);color:var(--ink-soft)}
+.sort-pill.on{background:var(--leaf);border-color:var(--leaf-dark);color:#fff}
+.reset-box{border-color:#f0c4cf;background:#fff9fa}
+.reset-warn{margin:4px 0 8px;font:700 15px/1.45 var(--brand);color:var(--berry-dark);word-break:keep-all}
+.view-reset{margin-top:8px;padding-top:8px;border-top:2px dashed #ead8b2;display:grid;gap:6px}
+html[data-contrast="on"] .qr-big,html[data-contrast="on"] .qr-url,html[data-contrast="on"] .help-steps li,html[data-contrast="on"] .kind-pop,html[data-contrast="on"] .try-banner,html[data-contrast="on"] .try-pill,html[data-contrast="on"] .story-nav,html[data-contrast="on"] .story-toggle,html[data-contrast="on"] .pouch-search,html[data-contrast="on"] .sort-pill{background:#fff;border-color:#000!important;color:#000;box-shadow:none}

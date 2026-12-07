@@ -3,7 +3,7 @@ import {API, filterOnlineItems, onlineSearch} from './online';
 import {Dictionary, KIND, RELATION, LEVEL, GRADE_NAME, LANGS, type Entry, type Row} from './dict';
 import {BASIC_CHO, CHO, JUNG, JONG, split, join, bare, firstLetterSteps, isInitialQuery} from './hangul';
 import {suggestAll, looseKey} from './spell';
-import {loadState, saveState, inPouch, togglePouch, stampFound, encodeList, decodeList, daySeed, type Saved, addRecent} from './store';
+import {loadState, saveState, resetStudentProgress, inPouch, togglePouch, stampFound, encodeList, decodeList, daySeed, type Saved, type Wear, addRecent} from './store';
 import {pickHuntTargets, findChangedForm, type HuntTarget} from './hunt';
 import qrcode from 'qrcode-generator';
 import {BASKETS, basketOf, pickSortRound, pickOrderRound, pickPairRound, pickHonorRound, shuffle, type BasketKey, type Pair} from './games';
@@ -129,24 +129,37 @@ function recordHash() {
   navIdx = navHist.length - 1;
 }
 
-function bboAvatar(size: 'big' | 'mini' = 'big', pop = false) {
-  return `<div class="bbo-stage ${size}${pop ? ' pop' : ''}" aria-hidden="true">${bboFullSvg(state.wear)}</div>`;
+let bookKeyNav: ((dir: -1 | 1) => void) | null = null;
+window.addEventListener('keydown', e => {
+  if (!bookKeyNav || dialog.open) return;
+  const tag = (e.target as HTMLElement | null)?.tagName;
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); bookKeyNav(-1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); bookKeyNav(1); }
+});
+
+function bboAvatar(size: 'big' | 'mini' = 'big', pop = false, wear: Wear = state.wear) {
+  return `<div class="bbo-stage ${size}${pop ? ' pop' : ''}" aria-hidden="true">${bboFullSvg(wear)}</div>`;
 }
 function frame(v: View) {
+  bookKeyNav = null;
+  if (v.mode !== 'bbo') bboPreview = null;
   const lv = levelOf(state.xp);
   const nav = [['', '낱말 찾기', 'ic-magnify.png'], ['book', '종이사전', 'ic-book.png'], ['unit5', '교과서', 'ic-book.png'], ['hunt', '찾기 놀이', 'ic-hunt.png'], ['read', '글 읽기', 'ic-read.png'], ['play', '낱말 놀이', 'ic-play.png'], ['pouch', '내 공책', 'ic-notebook.png'], ['bbo', `뽀짝이 Lv.${lv.lv} · ${state.berries}`, 'ic-stamp.png']];
   app.innerHTML = `
   <div class="scene" data-mode="${v.mode}">
     <header class="sign">
-      <div class="hist-nav" aria-label="이전·다음 화면 이동">
+      <div class="hist-nav" aria-label="화면 이동과 도움말">
         <button class="hist-btn" data-hist="back" ${canBack() ? '' : 'disabled'} aria-label="뒤로 가기" title="뒤로 가기">◀</button>
         <button class="hist-btn" data-hist="fwd" ${canFwd() ? '' : 'disabled'} aria-label="앞으로 가기" title="앞으로 가기">▶</button>
+        <button class="help-toggle" aria-haspopup="dialog" aria-label="30초 사용법 안내" title="사용법 안내">?</button>
       </div>
       <a href="#" class="sign-board" aria-label="첫 화면으로">${img('sign.png', 'sign-art')}<span class="sign-title">베리의 숲 국어사전</span></a>
       <div class="tool-nav" aria-label="빠른 도구">
         <button class="sound-toggle" aria-pressed="${state.sound}" aria-label="효과음 ${state.sound ? '끄기' : '켜기'}" title="효과음 ${state.sound ? '끄기' : '켜기'}">${state.sound ? '🔔' : '🔕'}</button>
         <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말" title="보기 설정">가</button>
         <button class="qr-toggle" aria-haspopup="dialog" aria-label="베리의 숲 국어사전 QR코드 띄우기" title="베리의 숲 국어사전 QR코드">QR</button>
+        <a href="#teacher" class="teacher-toggle${v.mode === 'teacher' ? ' on' : ''}" aria-label="선생님 안내·메뉴" title="선생님 안내·메뉴">교사</a>
       </div>
     </header>
     <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${to === 'bbo' ? ' bbo-nav' : to === 'book' ? ' book-nav' : ''}${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
@@ -161,17 +174,21 @@ function frame(v: View) {
   </div>`;
   app.querySelector<HTMLButtonElement>('[data-hist="back"]')?.addEventListener('click', () => navStep(-1));
   app.querySelector<HTMLButtonElement>('[data-hist="fwd"]')?.addEventListener('click', () => navStep(1));
+  app.querySelector<HTMLButtonElement>('.help-toggle')!.onclick = () => { chime('pop'); helpPanel(); };
   app.querySelectorAll<HTMLButtonElement>('[data-cho]').forEach(b => b.onclick = () => { chime(); location.hash = 'browse/' + b.dataset.cho; });
   app.querySelector<HTMLButtonElement>('.sound-toggle')!.onclick = () => { state.sound = !state.sound; save(); route(); };
   app.querySelector<HTMLButtonElement>('.view-toggle')!.onclick = () => viewPanel();
   app.querySelector<HTMLButtonElement>('.qr-toggle')!.onclick = () => { chime('pop'); qrPanel(); };
   app.querySelector<HTMLButtonElement>('.install')?.addEventListener('click', install);
 }
-const searchBox = (value = '') => `<form class="search" role="search"><label class="sr" for="q">낱말 찾기</label><input id="q" name="q" autocomplete="off" enterkeyhint="search" placeholder="궁금한 낱말을 찾아보세요" value="${esc(value)}"><button aria-label="찾기">${img('ic-magnify.png', 'search-icon')}</button></form><div class="search-results" hidden></div>`;
+const searchBox = (value = '') => `<form class="search" role="search"><label class="sr" for="q">낱말 찾기</label><input id="q" name="q" autocomplete="off" enterkeyhint="search" placeholder="궁금한 낱말을 찾아보세요" value="${esc(value)}"><button type="button" class="search-clear" aria-label="검색어 지우기" title="지우기"${value ? '' : ' hidden'}>×</button><button type="submit" aria-label="찾기">${img('ic-magnify.png', 'search-icon')}</button></form><div class="search-results" hidden></div>`;
 function wireSearch() {
   const form = app.querySelector<HTMLFormElement>('.search'); if (!form) return;
   const input = form.querySelector<HTMLInputElement>('input')!, box = app.querySelector<HTMLDivElement>('.search-results')!;
+  const clearBtn = form.querySelector<HTMLButtonElement>('.search-clear');
+  const syncClear = () => { if (clearBtn) clearBtn.hidden = !input.value; };
   const render = () => {
+    syncClear();
     const q = input.value.trim();
     if (!q) { box.hidden = true; box.innerHTML = ''; return; }
     const rows = dict.search(q, 30);
@@ -189,8 +206,10 @@ function wireSearch() {
     box.querySelectorAll<HTMLButtonElement>('[data-go]').forEach(b => b.onclick = () => { input.value = b.dataset.go!; render(); goFirst(b.dataset.go!); });
   };
   let timer = 0;
-  input.oninput = () => { clearTimeout(timer); timer = window.setTimeout(render, 250); };
+  input.oninput = () => { syncClear(); clearTimeout(timer); timer = window.setTimeout(render, 250); };
+  if (clearBtn) clearBtn.onclick = () => { clearTimeout(timer); input.value = ''; render(); chime('pop'); input.focus(); };
   form.onsubmit = e => { e.preventDefault(); clearTimeout(timer); const q = input.value.trim(); if (!q) return; const exact = dict.same(q); if (exact.length) return goFirst(q); const r = dict.search(q, 1); const sg = suggestAll(q, dict.rows, dict.has); if (r.length && !(sg.length && looseKey(sg[0]) === looseKey(q)) && !dict.baseForms(q).length && (bare(r[0].w).startsWith(q) || !sg.length)) location.hash = 'w/' + r[0].k; else render(); };
+  syncClear();
   if (input.value) render();
 }
 /** 같은 모양 낱말 중 아이가 찾는 낱말을 먼저: 접사·어미(배⁰, 손⁰)보다 쉬운 등급의 보통 낱말을 앞에 둔다. */
@@ -280,12 +299,25 @@ function sameShape(e: Entry, k: number, same: {k: number; n: number; d: string}[
   if (e.s.length > 1) parts.push(`<p class="poly-note">${img('ic-leaf.png', 'leaf')}<span>‘${w}’${same.length > 1 ? `<sup>${e.n}</sup>` : ''} 한 낱말에 <b>뜻이 ${e.s.length}개</b> 있어요. 글에서는 문장에 맞는 뜻 하나를 골라 읽어요.</span></p>`);
   return parts.join('');
 }
+const KIND_EXPLAIN: Record<string, string> = {
+  명사: '사람·동물·물건·생각의 이름을 나타내는 말이에요. (예: 사과, 친구, 행복)',
+  대명사: '사람이나 사물의 이름 대신 가리켜 부르는 말이에요. (예: 나, 우리, 이것)',
+  수사: '숫자나 차례를 나타내는 말이에요. (예: 하나, 둘, 첫째)',
+  동사: '움직임이나 행동을 나타내는 말이에요. 사전에서는 ‘-다’로 끝나는 기본형으로 찾아요. (예: 먹다, 달리다)',
+  형용사: '모양·성질·느낌을 나타내는 말이에요. 사전에서는 ‘-다’로 끝나는 기본형으로 찾아요. (예: 다정하다, 푸르다)',
+  관형사: '이름을 나타내는 말 앞에 놓여 꾸며 주는 말이에요. (예: 새, 헌, 모든)',
+  부사: '움직임이나 모양을 더 자세하게 꾸며 주는 말이에요. (예: 살금살금, 매우, 아주)',
+  감탄사: '놀람·기쁨·부름 같은 느낌을 바로 나타내는 말이에요. (예: 와, 어머, 여보세요)',
+  조사: '이름을 나타내는 말 뒤에 붙어 문장 속 쓰임을 도와주는 말이에요. (예: 은/는, 이/가, 에서)',
+};
+const kindHelpText = (p: string) => KIND_EXPLAIN[p] ?? `이 낱말은 문장 속에서 ‘${kindOf(p).kid}’로 쓰여요.`;
 function wordCard(e: Entry, k: number, same: {k: number; n: number; d: string}[] = []) {
   const kind = kindOf(e.p), saved = inPouch(state, e.w, e.n), homonyms = dict.same(e.w).length > 1;
   const rels = (s: Entry['s'][number]) => RELATION.filter(([key]) => (s[key] as string[] | undefined)?.length).map(([key, label]) => `<div class="rel"><span class="rel-label rel-${String(key)}">${label}</span>${(s[key] as string[]).map(w => `<button class="rel-word" data-go="${esc(w)}">${esc(w)}</button>`).join('')}</div>`).join('');
   const quizSenses = e.s.map((s, i) => ({i, x: s.x?.[0]})).filter(q => q.x);
   return `<article class="word-card">
-    <div class="card-tags"><span class="kind kind-${kind.color}">${esc(kind.kid)}</span><span class="pos">${esc(e.p || e.u)}</span>${dict.rows[k]?.g ? `<span class="grade g-${dict.rows[k].g}" title="국립국어원 국어 기초 어휘 등급">${GRADE_NAME[Math.min(5, dict.rows[k].g)]} 낱말</span>` : ''}</div>
+    <div class="card-tags"><button type="button" class="kind kind-${kind.color} kind-btn" data-kind-help aria-expanded="false" title="눌러서 쉬운 설명 보기">${esc(kind.kid)} <i>?</i></button><span class="pos">${esc(e.p || e.u)}</span>${dict.rows[k]?.g ? `<span class="grade g-${dict.rows[k].g}" title="국립국어원 국어 기초 어휘 등급">${GRADE_NAME[Math.min(5, dict.rows[k].g)]} 낱말</span>` : ''}</div>
+    <p class="kind-pop" hidden>${esc(kindHelpText(e.p))}</p>
     <h2 class="headword">${esc(bare(e.w))}${homonyms ? `<sup>${e.n}</sup>` : ''}${img('ic-sparkle.png', 'head-sparkle')}</h2>
     <div class="pron">${e.pr ? `<span>[${esc(e.pr.replace(/ː/g, ':'))}]</span>` : ''}<button class="speak" data-say="${esc(bare(e.w))}" aria-label="소리 듣기">${img('ic-speaker.png', 'speak-icon')}</button>${e.o ? `<span class="origin">한자 ${esc(e.o)}</span>` : ''}</div>
     ${infoStrip(e)}
@@ -343,6 +375,8 @@ function wireCard(e: Entry, k: number) {
   if (big) { bigOn().then(on => { big.hidden = !on; }); big.onclick = () => bigDict(bare(e.w), big); }
   app.querySelector<HTMLElement>('[data-info-say]')?.addEventListener('click', () => speak(bare(e.w)));
   app.querySelectorAll<HTMLButtonElement>('[data-say]').forEach(b => b.onclick = () => speak(b.dataset.say!));
+  const khBtn = app.querySelector<HTMLButtonElement>('[data-kind-help]'), khPop = app.querySelector<HTMLElement>('.kind-pop');
+  if (khBtn && khPop) khBtn.onclick = () => { chime('pop'); khPop.hidden = !khPop.hidden; khBtn.setAttribute('aria-expanded', String(!khPop.hidden)); };
   wireTapWords();
   app.querySelectorAll<HTMLButtonElement>('.rel-word').forEach(b => b.onclick = () => { const s = dict.same(b.dataset.go!); if (s.length) { chime(); location.hash = 'w/' + s[0].k; } else toast('‘' + b.dataset.go + '’는 이 사전에 없어요.'); });
   const pouch = app.querySelector<HTMLButtonElement>('[data-pouch]')!;
@@ -513,24 +547,46 @@ async function pickWord(b: HTMLButtonElement, k: number) {
   right.scrollTo(0, 0);
 }
 
-// ── 낱말 공책(주머니): 담은 낱말, 내가 지은 문장, 글 속에서 찾은 뜻 ──
+// ── 낱말 공책(주머니): 담은 낱말, 내가 지은 문장, 글 속에서 찾은 뜻 (검색·가나다순/최신순 정렬) ──
+let pouchSort: 'recent' | 'alpha' = 'recent';
+let pouchQuery = '';
 function pouch() {
   const list = state.pouch, lv = levelOf(state.xp);
+  const renderRows = () => {
+    const q = pouchQuery.trim();
+    const filtered = list.filter(p => !q || bare(p.w).includes(q) || (p.sense?.includes(q) ?? false) || (p.my?.includes(q) ?? false));
+    const sorted = pouchSort === 'alpha' ? [...filtered].sort((a, b) => bare(a.w).localeCompare(bare(b.w), 'ko')) : filtered;
+    return sorted.length
+      ? sorted.map(p => `<li><a class="row note-row" href="#w/${p.k}"><b>${esc(bare(p.w))}</b><span class="date">${new Date(p.at).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})}</span>${p.sense ? `<span class="note-line"><i>글 속 뜻</i>${esc(p.sense)}</span>` : ''}${p.ctx ? `<span class="note-line ctx"><i>찾은 문장</i>${esc(p.ctx)}</span>` : ''}${p.my ? `<span class="note-line mine"><i>내 문장</i>${esc(p.my)}</span>` : ''}</a></li>`).join('')
+      : `<li><p class="empty">${img('bbo-think.png', 'empty-bbo')}<span>‘${esc(q)}’이(가) 들어간 공책 기록이 없어요.</span></p></li>`;
+  };
   frame({mode: 'pouch', left: `<div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}낱말 공책</span><span>${list.length}개${img('ic-leaf.png', 'leaf flip')}</span></div>
-    ${list.length ? `<ol class="page-words pouch-list">${list.map(p => `<li><a class="row note-row" href="#w/${p.k}"><b>${esc(bare(p.w))}</b><span class="date">${new Date(p.at).toLocaleDateString('ko-KR', {month: 'long', day: 'numeric'})}</span>${p.sense ? `<span class="note-line"><i>글 속 뜻</i>${esc(p.sense)}</span>` : ''}${p.ctx ? `<span class="note-line ctx"><i>찾은 문장</i>${esc(p.ctx)}</span>` : ''}${p.my ? `<span class="note-line mine"><i>내 문장</i>${esc(p.my)}</span>` : ''}</a></li>`).join('')}</ol>` : `<p class="empty">${img('bbo-sleep.png', 'empty-bbo')}<span>아직 공책이 비어 있어요.<br>낱말을 찾고 ‘주머니에 담기’나 ‘내 문장 짓기’를 해 보세요.</span></p>`}`,
+    ${list.length ? `<div class="pouch-bar"><label class="sr" for="pouch-q">공책에서 찾기</label><input id="pouch-q" class="pouch-search" placeholder="내 공책에서 찾기" value="${esc(pouchQuery)}"><div class="pouch-sort" role="group" aria-label="공책 정렬"><button type="button" class="sort-pill${pouchSort === 'recent' ? ' on' : ''}" data-psort="recent">최신순</button><button type="button" class="sort-pill${pouchSort === 'alpha' ? ' on' : ''}" data-psort="alpha">가나다순</button></div></div><ol class="page-words pouch-list">${renderRows()}</ol>` : `<p class="empty">${img('bbo-sleep.png', 'empty-bbo')}<span>아직 공책이 비어 있어요.<br>낱말을 찾고 ‘주머니에 담기’나 ‘내 문장 짓기’를 해 보세요.</span></p>`}`,
   right: `<div class="pouch-big">${img('ic-notebook.png', 'pouch-art big')}<p class="bubble">${myTitle() ? `<b class="my-title">${myTitle()}</b><br>` : ''}보유 베리 <b>${state.berries}</b>개 · <b>Lv.${lv.lv}</b><br>찾은 낱말 도장 <b>${state.stamps}</b>개<br>내가 지은 문장 <b>${list.filter(p => p.my).length}</b>개<br>짐작해 본 뜻 <b>${state.guesses}</b>번${state.best ? `<br>빨리 찾기 최고 기록 <b>${clock(state.best)}</b>` : ''}</p></div>
     <div class="stamp-board" aria-label="낱말 도장판">${Array.from({length: 30}, (_, i) => img(i < state.stamps ? 'ic-stamp.png' : 'ic-stamp-empty.png', 'stamp')).join('')}</div>
     ${state.stamps >= 30 ? '<p class="tip-text">도장판을 다 채웠어요! 정말 멋진 사전 탐험가예요 🎉</p>' : `<p class="tip-text">${img('ic-leaf.png', 'leaf')}찾기 놀이·놀이터·문장 짓기로 베리를 모아 뽀짝이를 꾸미고 레벨업해요.</p>`}
     <a class="big-button berry" href="#bbo">${img('ic-stamp.png', 'btn-icon')}뽀짝이 꾸미기 · 레벨업 ▸</a>
     <a class="big-button leaf" href="#hunt">${img('ic-hunt.png', 'btn-icon')}찾기 놀이 하러 가기</a>`});
+  const pInput = app.querySelector<HTMLInputElement>('#pouch-q'), pList = app.querySelector<HTMLOListElement>('.pouch-list');
+  if (pInput && pList) {
+    pInput.oninput = () => { pouchQuery = pInput.value; pList.innerHTML = renderRows(); };
+  }
+  app.querySelectorAll<HTMLButtonElement>('[data-psort]').forEach(b => b.onclick = () => {
+    chime('pop');
+    pouchSort = b.dataset.psort as 'recent' | 'alpha';
+    pouch();
+  });
 }
 
-// ── 뽀짝이 방: 베리로 간식(레벨업) · 능력 레벨업 · 꾸미기(모자·소품·배경) ──
+// ── 뽀짝이 방: 베리로 간식(레벨업) · 능력 레벨업 · 꾸미기(모자·소품·배경) + 미리 입어 보기 ──
 let bboTab: BboTab = 'skill';
+let bboPreview: Partial<Wear> | null = null;
 function bboRoom(tab: BboTab = bboTab, animate = false) {
   bboTab = tab;
   const lv = levelOf(state.xp), claimed = state.dailyDay === daySeed();
   const feedXp = feedXpOf(state), dailyAmt = dailyAmountOf(state), skTotal = totalSkillLv(state);
+  const shownWear: Wear = bboPreview ? {...state.wear, ...bboPreview} : state.wear;
+  const previewing = Boolean(bboPreview && Object.keys(bboPreview).length);
   const tabBtns = (['skill', 'hat', 'acc', 'bg'] as BboTab[]).map(t => `<button class="bbo-tab${t === tab ? ' on' : ''}" data-slot="${t}">${TAB_LABELS[t]}</button>`).join('');
   const rightContent = tab === 'skill'
     ? `<div class="shop-grid">${SKILLS.map(sk => {
@@ -554,6 +610,7 @@ function bboRoom(tab: BboTab = bboTab, animate = false) {
     : `<div class="shop-grid">${ITEMS.filter(x => x.slot === tab).map(item => {
         const owned = isOwned(state, item.id);
         const wearing = state.wear[item.slot] === item.id;
+        const trying = bboPreview?.[item.slot] === item.id;
         const isDefault = item.cost === 0;
         const locked = !owned && lv.lv < item.minLv;
         const canBuy = !owned && !locked && state.berries >= item.cost;
@@ -564,8 +621,8 @@ function bboRoom(tab: BboTab = bboTab, animate = false) {
             : locked
               ? `<button class="shop-btn lock" disabled>Lv.${item.minLv}에 열려요</button>`
               : `<button class="shop-btn buy${canBuy ? '' : ' short'}" data-buy="${item.id}">${img('ic-stamp.png', 'berry-ic-sm')}${item.cost}개로 바꾸기</button>`;
-        return `<div class="shop-card${wearing ? ' on' : ''}${locked ? ' locked' : ''}">
-          <div class="shop-art">${previewSvg(item)}</div>
+        return `<div class="shop-card${wearing ? ' on' : ''}${trying ? ' trying' : ''}${locked ? ' locked' : ''}">
+          <div class="shop-art">${previewSvg(item)}${!owned ? `<button type="button" class="try-pill${trying ? ' on' : ''}" data-try-item="${item.id}" data-try-slot="${item.slot}">${trying ? '입어 보는 중' : '입어 보기'}</button>` : ''}</div>
           <div class="shop-meta"><b>${esc(item.name)}</b><p class="shop-desc">${esc(item.desc)}</p></div>
           ${btn}
         </div>`;
@@ -573,7 +630,10 @@ function bboRoom(tab: BboTab = bboTab, animate = false) {
   frame({mode: 'bbo',
     left: `<div class="guide-words"><span>${img('ic-stamp.png', 'leaf')}뽀짝이 방</span><span>Lv.${lv.lv} · 능력 ${skTotal}/${MAX_SKILL_LV * SKILLS.length}</span></div>
       <div class="bbo-hero">
-        ${bboAvatar('big', animate)}
+        <div class="bbo-stage-wrap">
+          ${bboAvatar('big', animate, shownWear)}
+          ${previewing ? `<div class="try-banner"><span>미리 입어 보는 중</span><button type="button" class="try-reset" data-try-reset>원래대로</button></div>` : ''}
+        </div>
         <div class="bbo-status">
           <span class="bbo-lv-pill">Lv.${lv.lv} ${esc(lv.name)}</span>
           <p class="bbo-berry-big">${img('ic-stamp.png', 'berry-ic')}보유 베리 <b>${state.berries}</b>개</p>
@@ -595,6 +655,22 @@ function bboRoom(tab: BboTab = bboTab, animate = false) {
       <div class="bbo-tabs" role="tablist" aria-label="뽀짝이 능력과 꾸미기">${tabBtns}</div>
       ${rightContent}`});
   app.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach(b => b.onclick = () => { chime('pop'); bboRoom(b.dataset.slot as BboTab); });
+  app.querySelectorAll<HTMLButtonElement>('[data-try-item]').forEach(b => b.onclick = () => {
+    const id = b.dataset.tryItem!, slot = b.dataset.trySlot as Slot;
+    chime('pop');
+    if (bboPreview?.[slot] === id) {
+      delete bboPreview[slot];
+      if (!Object.keys(bboPreview).length) bboPreview = null;
+    } else {
+      bboPreview = {...(bboPreview ?? {}), [slot]: id};
+    }
+    bboRoom(bboTab, true);
+  });
+  app.querySelector<HTMLButtonElement>('[data-try-reset]')?.addEventListener('click', () => {
+    chime('pop');
+    bboPreview = null;
+    bboRoom(bboTab, true);
+  });
   app.querySelector<HTMLButtonElement>('[data-daily]')?.addEventListener('click', () => {
     const got = claimDailyBerries(state, daySeed());
     if (!got) return toast('오늘의 숲 베리는 이미 받았어요! 내일 또 만나요.');
@@ -639,6 +715,7 @@ function bboRoom(tab: BboTab = bboTab, animate = false) {
       return;
     }
     save(); chime('ok'); confetti();
+    if (bboPreview) { delete bboPreview[res.item.slot]; if (!Object.keys(bboPreview).length) bboPreview = null; }
     toast(`‘${res.item.name}’을(를) 얻어서 바로 입혔어요!`, 'ok');
     bboRoom(bboTab, true);
   });
@@ -647,6 +724,7 @@ function bboRoom(tab: BboTab = bboTab, animate = false) {
     const slot = bboTab as Slot;
     const before = state.wear[slot];
     if (!equipItem(state, id)) return;
+    if (bboPreview) { delete bboPreview[slot]; if (!Object.keys(bboPreview).length) bboPreview = null; }
     save(); chime('pop');
     const now = state.wear[slot];
     toast(now === before ? '' : now.endsWith('-none') || now === 'bg-meadow' ? '기본 모습으로 바꿨어요.' : '뽀짝이가 멋지게 갈아입었어요!', 'ok');
@@ -730,7 +808,11 @@ function teacher(tab: TeacherTab = teacherTab) {
     </section>` : `
     <div class="t-panel-head"><span class="t-badge">04</span><h3>40분 수업 흐름 · 오프라인 준비</h3></div>
     <section class="t-card lesson"><h4>40분 수업 흐름 예시</h4><ol>${LESSON.map(([t, what, to, code]) => `<li><b>${t}</b><span>${what} <em class="code">${code}</em></span><a href="${to}">열기 ▸</a></li>`).join('')}</ol></section>
-    ${offlineBox()}`;
+    ${offlineBox()}
+    <section class="t-card reset-box"><h4>공용 크롬북 · 태블릿 다음 수업 준비</h4>
+      <p class="tip-text">이 기기에 남은 학생 기록(낱말 공책·도장·베리·뽀짝이 레벨)을 깨끗이 비워 다음 반 아이가 처음부터 쓸 수 있어요. 글씨 크기와 고대비 설정은 유지돼요.</p>
+      <div class="reset-area"><button type="button" class="big-button cream" data-reset-ask>이 기기 학생 기록 초기화</button></div>
+    </section>`;
 
   frame({mode: 'teacher', left: `
     <div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}선생님 전용</span><span>교실 수업 도우미${img('ic-leaf.png', 'leaf flip')}</span></div>
@@ -752,7 +834,10 @@ function teacher(tab: TeacherTab = teacherTab) {
     teacher(b.dataset.tTab as TeacherTab);
     if (narrow()) app.querySelector('.page-right')?.scrollIntoView({behavior: 'smooth', block: 'start'});
   });
-  if (tab === 'class') wireOffline();
+  if (tab === 'class') {
+    wireOffline();
+    wireResetBox(app.querySelector<HTMLElement>('.reset-area'));
+  }
   if (tab === 'words') {
     const area = app.querySelector<HTMLTextAreaElement>('#list-words')!, out = app.querySelector<HTMLDivElement>('.check-list')!;
     const check = () => {
@@ -1012,6 +1097,25 @@ async function showTranslation(k: number) {
     items.forEach((li, i) => { const t = tr[i]; if (!t) return; li.querySelector('div')!.insertAdjacentHTML('beforeend', `<p class="trans" lang="${state.lang}" dir="${state.lang === 'ar' ? 'rtl' : 'ltr'}"><span class="trans-tag">${esc(name)}</span><b>${esc(t[0])}</b> ${esc(t[1])}</p>`); });
   } catch { /* 번역 조각을 못 받아도 뜻은 그대로 */ }
 }
+function wireResetBox(area: HTMLElement | null, after?: () => void) {
+  if (!area) return;
+  const renderAsk = () => {
+    area.innerHTML = `<button type="button" class="big-button cream" data-reset-ask>이 기기 학생 기록 초기화</button>`;
+    area.querySelector<HTMLButtonElement>('[data-reset-ask]')!.onclick = () => {
+      chime('pop');
+      area.innerHTML = `<p class="reset-warn">정말 이 기기의 낱말 공책·도장·베리·뽀짝이 기록을 모두 비울까요?</p><div class="t-btn-row"><button type="button" class="big-button berry" data-reset-yes>네, 깨끗이 비우기</button><button type="button" class="big-button cream" data-reset-no>취소</button></div>`;
+      area.querySelector<HTMLButtonElement>('[data-reset-no]')!.onclick = renderAsk;
+      area.querySelector<HTMLButtonElement>('[data-reset-yes]')!.onclick = () => {
+        resetStudentProgress(state);
+        bboPreview = null;
+        chime('ok');
+        toast('이 기기의 학생 기록을 초기화했어요. 새 수업 준비 완료!', 'ok');
+        if (after) after(); else route();
+      };
+    };
+  };
+  renderAsk();
+}
 function viewPanel() {
   const opt = (v: string | number, label: string, on: boolean, name: string) => `<button class="view-opt${on ? ' on' : ''}" data-${name}="${v}" aria-pressed="${on}">${label}</button>`;
   dialog.innerHTML = `<form method="dialog" class="view-panel"><h2 class="page-title">보기 설정</h2>
@@ -1019,12 +1123,32 @@ function viewPanel() {
     <h3 class="ask">눈이 편한 화면</h3><div class="view-row">${opt(0, '보통 화면', !state.contrast, 'contrast')}${opt(1, '또렷한 화면(고대비)', !!state.contrast, 'contrast')}</div>
     <h3 class="ask">내 나라 말로 뜻 보기</h3><p class="tip-text"><span>한국어 뜻 아래에 내 나라 말 뜻이 함께 나와요. (국립국어원 한국어기초사전)</span></p>
     <div class="view-row langs">${opt('', '한국어만', !state.lang, 'lang')}${LANGS.map(([c, l]) => opt(c, l, state.lang === c, 'lang')).join('')}</div>
+    <div class="view-reset"><h3 class="ask">공용 기기 기록 비우기</h3><div class="reset-area"></div></div>
     <button class="big-button leaf" value="close">다 했어요</button></form>`;
   const set = () => { save(); applyView(); viewPanel(); };
   dialog.querySelectorAll<HTMLButtonElement>('[data-font]').forEach(b => b.onclick = e => { e.preventDefault(); state.font = +b.dataset.font!; set(); });
   dialog.querySelectorAll<HTMLButtonElement>('[data-contrast]').forEach(b => b.onclick = e => { e.preventDefault(); state.contrast = b.dataset.contrast === '1'; set(); });
   dialog.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach(b => b.onclick = e => { e.preventDefault(); state.lang = b.dataset.lang!; set(); });
+  wireResetBox(dialog.querySelector<HTMLElement>('.reset-area'), () => { dialog.close(); route(); });
   dialog.onclose = () => route();
+  if (!dialog.open) dialog.showModal();
+}
+function helpPanel() {
+  dialog.innerHTML = `<form method="dialog" class="view-panel help-panel">
+    <h2 class="page-title">30초 베리의 숲 사용법</h2>
+    <ol class="help-steps">
+      <li><b>1. 궁금한 낱말 바로 찾기</b><span>‘먹었어요’처럼 바뀐 말이나 헷갈리는 맞춤법(‘구지’)을 써도 기본형·바른 낱말로 찾아 줘요.</span></li>
+      <li><b>2. 종이사전처럼 넘겨 보기</b><span>황금색 ‘종이사전’ 버튼을 누르면 실제 책처럼 넘기고, 키보드 ← → 키나 자음 색인으로도 펼칠 수 있어요.</span></li>
+      <li><b>3. 글 읽고 놀이하며 베리 모으기</b><span>교과서 지문 10편에서 모르는 낱말을 콕 누르거나, 찾기 놀이·낱말 놀이를 하면 도장과 베리가 모여요.</span></li>
+      <li><b>4. 뽀짝이 키우고 꾸미기</b><span>모은 베리로 뽀짝이에게 간식을 주고 능력을 올리거나, 36가지 모자·소품·배경을 미리 입어 보고 꾸며요!</span></li>
+    </ol>
+    <div class="qr-actions">
+      <a class="big-button cream" href="#teacher" data-help-teacher>선생님 안내·메뉴 열기 ▸</a>
+      <button class="big-button leaf" value="close">알겠어요!</button>
+    </div>
+  </form>`;
+  dialog.querySelector<HTMLAnchorElement>('[data-help-teacher]')?.addEventListener('click', () => dialog.close());
+  dialog.onclose = null;
   if (!dialog.open) dialog.showModal();
 }
 function qrPanel(mode: 'home' | 'here' = 'home') {
@@ -1051,7 +1175,9 @@ function qrPanel(mode: 'home' | 'here' = 'home') {
       <button type="button" class="big-button honey" data-qr-copy>주소 복사하기</button>
       <button class="big-button leaf" value="close">닫기</button>
     </div>
+    ${location.hash !== '#teacher' ? `<a class="qr-teacher-link" href="#teacher" data-qr-teacher>선생님 안내·수업 메뉴 열기 ▸</a>` : ''}
   </form>`;
+  dialog.querySelector<HTMLAnchorElement>('[data-qr-teacher]')?.addEventListener('click', () => dialog.close());
   dialog.querySelectorAll<HTMLButtonElement>('[data-qr-mode]').forEach(b => b.onclick = () => {
     chime('pop');
     qrPanel(b.dataset.qrMode as 'home' | 'here');
@@ -1108,6 +1234,7 @@ function lookupToken(tok: string): {base: string; how: 'same' | 'base' | 'partic
   for (const p of PARTICLES) if (w.endsWith(p) && w.length > p.length && dict.has(w.slice(0, -p.length))) return {base: w.slice(0, -p.length), how: 'particle', rest: p};
   return null;
 }
+let storiesExpanded = false;
 function readPage(code?: string) {
   const fromLink = code ? decodeText(code) : null;
   const doc = fromLink ?? (readDoc ?? STORIES[0]);
@@ -1118,8 +1245,14 @@ function readPage(code?: string) {
   frame({mode: 'read',
     left: `<div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}글 속 낱말 찾기</span><span>교과서 연계 지문 ${STORIES.length}편${img('ic-leaf.png', 'leaf flip')}</span></div>
       <div class="story-picker" aria-label="교과서 연계 지문 고르기">
-        <span class="story-picker-label">교과서 지문 골라 읽기</span>
-        <div class="story-chips">${STORIES.map((s, i) => `<button type="button" class="story-chip${activeStory === s ? ' on' : ''}" data-story="${i}"><em>${esc(s.tag.split(' · ')[0])}</em>${esc(s.t)}</button>`).join('')}</div>
+        <div class="story-picker-head">
+          <span class="story-picker-label">교과서 지문 골라 읽기</span>
+          <div class="story-picker-ctrl">
+            ${!storiesExpanded ? `<button type="button" class="story-nav" data-snav="-1" aria-label="이전 지문 보기" title="이전 지문 보기">‹</button><button type="button" class="story-nav" data-snav="1" aria-label="다음 지문 보기" title="다음 지문 보기">›</button>` : ''}
+            <button type="button" class="story-toggle" data-stoggle aria-expanded="${storiesExpanded}">${storiesExpanded ? '한 줄로 보기 ▴' : `전체 보기(${STORIES.length}) ▾`}</button>
+          </div>
+        </div>
+        <div class="story-chips${storiesExpanded ? ' expanded' : ''}">${STORIES.map((s, i) => `<button type="button" class="story-chip${activeStory === s ? ' on' : ''}" data-story="${i}"><em>${esc(s.tag.split(' · ')[0])}</em>${esc(s.t)}</button>`).join('')}</div>
       </div>
       <div class="read-title-row"><h2 class="page-title">${esc(doc.t)}</h2>${activeStory ? `<span class="story-tag">${esc(activeStory.tag)}</span>` : ''}</div>
       <div class="passage">${sentences.map((s, i) => `<p data-sent="${i}">${tokens(s)}</p>`).join('')}</div>
@@ -1130,6 +1263,16 @@ function readPage(code?: string) {
         <div class="next-row"><button class="big-button leaf" id="read-open">이 글 펼치기</button><button class="big-button cream" id="read-share">아이들에게 보낼 주소</button></div>
         <input class="share-url" readonly hidden></details>`,
     right: `<div class="read-panel"><div class="peek">${img('bbo-read.png', 'peek-bbo')}<p class="bubble">모르는 낱말을<br>눌러 볼래?</p></div></div>`});
+  const strip = app.querySelector<HTMLElement>('.story-chips');
+  app.querySelectorAll<HTMLButtonElement>('[data-snav]').forEach(b => b.onclick = () => {
+    strip?.scrollBy({left: +b.dataset.snav! * 240, behavior: 'smooth'});
+  });
+  app.querySelector<HTMLButtonElement>('[data-stoggle]')?.addEventListener('click', () => {
+    chime('pop');
+    storiesExpanded = !storiesExpanded;
+    readPage();
+  });
+  if (!storiesExpanded) strip?.querySelector<HTMLElement>('.story-chip.on')?.scrollIntoView({inline: 'nearest', block: 'nearest'});
   app.querySelectorAll<HTMLButtonElement>('[data-story]').forEach(b => b.onclick = () => {
     const s = STORIES[+b.dataset.story!];
     if (!s) return;
@@ -1245,6 +1388,8 @@ type OpenGame = {targets: Row[]; i: number; opened: boolean; scores: number[]; f
 let openGame: OpenGame | null = null;
 /** 펼친 쪽 번호(가로 화면에서는 왼쪽 쪽, 짝수). */
 let bookAt = 0;
+const DOUBLE_TO_BASIC: Record<string, string> = {'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ'};
+const basicChoOf = (w: string) => { const c = CHO[split(bare(w)[0] ?? '')?.cho ?? -1]; return c ? (DOUBLE_TO_BASIC[c] ?? c) : undefined; };
 async function bookView(pg = bookAt, enterDir: 'next' | 'prev' | null = null) {
   const one = narrow(), last = bookPages() - 1;
   pg = Math.max(0, Math.min(last, pg)); if (!one) pg -= pg % 2; bookAt = pg;
@@ -1252,9 +1397,10 @@ async function bookView(pg = bookAt, enterDir: 'next' | 'prev' | null = null) {
   const [left, right] = await Promise.all([pageHtml(pg, 'pl', target?.k), one ? Promise.resolve('') : pageHtml(pg + 1, 'pr', target?.k)]);
   const tPage = target ? pageOfK(target.k) : -1;
   const thick = Math.round(pg / last * 100);
+  const curCho = pageRows(pg)[0] ? basicChoOf(pageRows(pg)[0].w) : undefined;
   const head = g ? `<div class="open-head"><span class="ribbon small">한 번에 펼치기 ${g.i + 1}/${g.targets.length}</span><p class="bubble">찾을 낱말: <b class="open-target">${esc(bare(target!.w))}</b>${g.opened ? (tPage >= pg && tPage <= pg + (one ? 0 : 1) ? ' — 이 쪽에 있어요! 낱말을 눌러요.' : ` — 목표는 <b>${tPage > pg ? '뒤로' : '앞으로'} ${Math.abs(tPage - pg) - (tPage > pg && !one ? 1 : 0)}쪽</b>`) : ' — 색인이나 옆면을 <b>딱 한 번</b> 잡아 펼쳐요!'}</p>
       ${g.opened ? `<p class="open-score">이번 점수 <b>${g.scores[g.i]}</b>점</p><div class="next-row"><button class="big-button leaf" data-open-next>${g.i + 1 < g.targets.length ? '다음 낱말 ▸' : '결과 보기'}</button></div>` : ''}</div>` : '';
-  frame({mode: g ? 'play-open' : 'book', left: '', right: ''});
+  frame({mode: g ? 'play-open' : 'book', tab: curCho, left: '', right: ''});
   const book = app.querySelector<HTMLElement>('.book')!;
   book.classList.add('paper-book'); if (one) book.classList.add('one');
   book.querySelector('.paper-bar')?.remove();
@@ -1288,6 +1434,7 @@ async function bookView(pg = bookAt, enterDir: 'next' | 'prev' | null = null) {
   };
   const settle = (to: number, dir: 'next' | 'prev' = 'next') => { const gg = openGame!; const d = Math.abs(pageOfK(gg.targets[gg.i].k) - to); gg.scores[gg.i] = Math.min(100, Math.max(0, Math.round(100 * (1 - d / 60))) + state.skills.hint * 5); gg.opened = true; bookView(to, dir); };
   const step = one ? 1 : 2;
+  bookKeyNav = dir => { if (!(openGame && !openGame.opened)) go(bookAt + step * dir, dir > 0 ? 'next' : 'prev'); };
   book.querySelectorAll<HTMLButtonElement>('[data-cho]').forEach(b => b.onclick = () => go(pageOfCho(b.dataset.cho!)));
   app.querySelectorAll<HTMLButtonElement>('.chip-strip [data-cho]').forEach(b => b.onclick = () => go(pageOfCho(b.dataset.cho!)));
   book.querySelectorAll<HTMLButtonElement>('[data-flip]').forEach(b => b.onclick = () => go(bookAt + step * +b.dataset.flip!));
@@ -1321,7 +1468,7 @@ function edge(pg: number, last: number, thick: number) {
   return `<div class="paper-nav"><button class="flip-btn" data-flip="-1" ${pg === 0 ? 'disabled' : ''} aria-label="앞 장">◀</button>
     <label class="edge"><span class="sr">책 옆면을 훑어 펼치기</span><input class="edge-range" type="range" min="0" max="${last}" value="${pg}" style="--at:${thick}%"><span class="edge-peek" hidden></span></label>
     <button class="flip-btn" data-flip="1" ${pg >= last - 1 ? 'disabled' : ''} aria-label="다음 장">▶</button></div>
-    <p class="edge-tip">${img('ic-leaf.png', 'leaf')}<span>책 옆면(띠)을 끌어 훑거나, 종이를 옆으로 밀어 넘기거나, 자음 색인을 눌러 펼쳐요.</span></p>`;
+    <p class="edge-tip">${img('ic-leaf.png', 'leaf')}<span>책 옆면(띠)을 훑거나, 종이를 밀거나, 키보드 ← → 키와 자음 색인으로 펼쳐요.</span></p>`;
 }
 function startOpen() {
   const pool = shuffle(bookRows().filter(r => r.lv === 1 && ['명사', '동사', '형용사'].includes(r.p) && bare(r.w).length >= 2));
