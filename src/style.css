@@ -748,8 +748,18 @@ sup,sub{font-size:18px}
 }
 
 /* ── 베리 보상 · 뽀짝이 꾸미기 · 레벨업 ── */
+.menu-item.book-nav{background:linear-gradient(#ffe596,#f5c65b);border-color:#c98a22;color:#4a2c12;box-shadow:0 3px 0 #a86f18}
+.menu-item.book-nav.on{background:#c97c18;border-color:#8a4f0a;color:#fff;box-shadow:0 3px 0 #8a4f0a}
 .menu-item.bbo-nav{background:#fdeef2;border-color:#f0a2b6;color:var(--berry-dark);box-shadow:0 3px 0 #d97f97}
 .menu-item.bbo-nav.on{background:var(--berry);border-color:var(--berry-dark);color:#fff;box-shadow:0 3px 0 var(--berry-dark)}
+.book-home-card{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;align-items:center;margin:0 0 12px;padding:14px 18px;border-radius:26px;background:linear-gradient(135deg,#fff5c7,#ffd97a);border:3px solid #d4962a;text-decoration:none;color:var(--ink);box-shadow:0 6px 0 #b87c1a;transition:transform .12s}
+.book-home-card:hover{transform:translateY(-2px)}
+.book-home-art{width:72px;height:72px;object-fit:contain}
+.book-home-info{display:grid;gap:3px;min-width:0}
+.book-home-tag{display:inline-block;width:fit-content;padding:2px 12px;border-radius:999px;background:#fffaf0;border:2px solid #d4962a;font:700 18px var(--brand);color:#8a520a}
+.book-home-info strong{font:700 22px/1.25 var(--brand);color:#4a2c12}
+.book-home-info span:last-child{font-size:18px;color:#5e3c16}
+.pixel-art{image-rendering:pixelated}
 .berry-ic{width:24px;height:24px;object-fit:contain;vertical-align:-4px;margin-right:4px}
 .berry-ic-sm{width:20px;height:20px;object-fit:contain;flex:none}
 .bbo-stage{position:relative;border-radius:28px;border:4px solid #fff;box-shadow:0 6px 0 #0000001a,inset 0 0 18px #ffffff66;overflow:hidden;flex:none;display:grid;place-items:center}
@@ -806,12 +816,23 @@ sup,sub{font-size:18px}
 .shop-btn.on{background:#fff;color:var(--leaf-dark);border:3px solid var(--leaf);box-shadow:none}
 .shop-btn.lock{background:#e4dac8;color:#5a4d3c;box-shadow:none;cursor:default}
 .shop-btn:disabled{cursor:default}
-html[data-contrast="on"] .bbo-home-card,html[data-contrast="on"] .bbo-hero,html[data-contrast="on"] .shop-card,html[data-contrast="on"] .berry-how,html[data-contrast="on"] .bbo-tab{background:#fff;border-color:#000!important;color:#000}
-html[data-contrast="on"] .bbo-lv-tag,html[data-contrast="on"] .bbo-lv-pill{background:#fff;color:#000;border:2px solid #000}
+html[data-contrast="on"] .book-home-card,html[data-contrast="on"] .bbo-home-card,html[data-contrast="on"] .bbo-hero,html[data-contrast="on"] .shop-card,html[data-contrast="on"] .berry-how,html[data-contrast="on"] .bbo-tab{background:#fff;border-color:#000!important;color:#000}
+html[data-contrast="on"] .book-home-tag,html[data-contrast="on"] .bbo-lv-tag,html[data-contrast="on"] .bbo-lv-pill{background:#fff;color:#000;border:2px solid #000}
+@media (min-width:981px){
+  .menu{gap:6px;padding:4px 8px}
+  .menu-item{padding:6px 12px 6px 8px;gap:6px}
+  .menu-icon{width:28px;height:28px}
+}
 @media (max-width:980px){
-  .menu-item.bbo-nav{grid-column:1/-1}
+  .menu{grid-template-columns:repeat(6,minmax(0,1fr))}
+  .menu-item{grid-column:span 2}
+  .menu-item.book-nav{grid-column:span 3;order:2}
+  .menu-item.bbo-nav{grid-column:span 3;order:3}
 }
 @media (max-width:560px){
+  .book-home-card{grid-template-columns:58px minmax(0,1fr);gap:10px;padding:12px}
+  .book-home-art{width:58px;height:58px}
+  .book-home-info strong{font-size:20px}
   .bbo-home-card{grid-template-columns:96px minmax(0,1fr);gap:10px;padding:12px}
   .bbo-stage.mini{width:96px;height:96px}
   .bbo-hero{grid-template-columns:1fr;justify-items:center;text-align:center}

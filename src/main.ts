@@ -111,7 +111,7 @@ function bboAvatar(size: 'big' | 'mini' = 'big', pop = false) {
 }
 function frame(v: View) {
   const lv = levelOf(state.xp);
-  const nav = [['', '낱말 찾기', 'ic-magnify.png'], ['unit5', '교과서', 'ic-book.png'], ['hunt', '찾기 놀이', 'ic-hunt.png'], ['read', '글 읽기', 'ic-read.png'], ['play', '낱말 놀이', 'ic-play.png'], ['pouch', '내 공책', 'ic-notebook.png'], ['bbo', `뽀짝이 Lv.${lv.lv} · ${state.berries}`, 'ic-stamp.png']];
+  const nav = [['', '낱말 찾기', 'ic-magnify.png'], ['book', '종이사전', 'ic-book.png'], ['unit5', '교과서', 'ic-book.png'], ['hunt', '찾기 놀이', 'ic-hunt.png'], ['read', '글 읽기', 'ic-read.png'], ['play', '낱말 놀이', 'ic-play.png'], ['pouch', '내 공책', 'ic-notebook.png'], ['bbo', `뽀짝이 Lv.${lv.lv} · ${state.berries}`, 'ic-stamp.png']];
   app.innerHTML = `
   <div class="scene" data-mode="${v.mode}">
     <header class="sign">
@@ -123,7 +123,7 @@ function frame(v: View) {
       <button class="sound-toggle" aria-pressed="${state.sound}" aria-label="효과음 ${state.sound ? '끄기' : '켜기'}">${state.sound ? '🔔' : '🔕'}</button>
       <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말">가</button>
     </header>
-    <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${to === 'bbo' ? ' bbo-nav' : ''}${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
+    <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${to === 'bbo' ? ' bbo-nav' : to === 'book' ? ' book-nav' : ''}${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
     <div class="chip-strip" aria-label="첫 자음으로 펼치기">${BASIC_CHO.map((c, i) => `<button class="tab${c === v.tab ? ' on' : ''}" style="--tab:${TAB_COLORS[i % 7]}" data-cho="${c}">${c}</button>`).join('')}</div>
     <main class="book">
       ${tabs(LEFT_TABS, 'left', v.tab)}
@@ -184,9 +184,9 @@ async function home() {
     ${state.recent.filter(k => dict.rows[k]).length ? `<div class="recent"><span class="recent-label">최근 찾은 낱말</span>${state.recent.filter(k => dict.rows[k]).slice(0, 4).map(k => `<a class="recent-word" href="#w/${k}">${esc(bare(dict.rows[k].w))}</a>`).join('')}</div>` : ''}
     ${e ? `<a class="today" href="#w/${today.k}"><div class="today-copy"><span class="ribbon">오늘의 낱말</span><strong>${esc(bare(e.w))}</strong><span class="kind kind-${kindOf(e.p).color}">${esc(kindOf(e.p).kid)}</span><p class="today-def">${esc(e.s[0].d)}</p><p class="source today-source">기본 자료 · 한국어기초사전</p></div>${img('bbo-read.png', 'today-bbo')}</a>` : ''}
     <a class="big-button leaf" href="#hunt">${img('ic-hunt.png', 'btn-icon')}사전 찾기 놀이 <span aria-hidden="true">▸</span></a>
-    <a class="big-button cream wide" href="#book">${img('ic-book.png', 'btn-icon')}종이 사전처럼 넘겨 보기 <span aria-hidden="true">▸</span></a>
     <a class="big-button honey wide" href="#read">${img('ic-read.png', 'btn-icon')}글 읽다 모르는 낱말 찾기 <span aria-hidden="true">▸</span></a>`,
   right: `
+    <a class="book-home-card" href="#book">${img('ic-book.png', 'book-home-art')}<div class="book-home-info"><span class="book-home-tag">추천 모드</span><strong>종이사전처럼 넘겨 보기 ▸</strong><span>책장 넘기기 · 자음 색인 · 옆면 훑기</span></div></a>
     <a class="bbo-home-card" href="#bbo">${bboAvatar('mini')}<div class="bbo-home-info"><span class="bbo-lv-tag">Lv.${lv.lv} ${esc(lv.name)}</span><strong class="bbo-berry-line">${img('ic-stamp.png', 'berry-ic')}베리 ${state.berries}개</strong><span class="bbo-home-cta">${dailyReady ? `오늘 베리 +${dailyAmountOf(state)} 받기 · 꾸미기 ▸` : '뽀짝이 꾸미기 · 능력 레벨업 ▸'}</span></div></a>
     <a class="pouch-card" href="#pouch">${img('ic-pouch.png', 'pouch-art')}<span class="pill">내 낱말 공책</span><span class="pill count">${state.pouch.length}개</span></a>
     <div class="tip-row">
