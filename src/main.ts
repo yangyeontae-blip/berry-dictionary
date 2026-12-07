@@ -13,8 +13,9 @@ import {ITEMS, SKILLS, TAB_LABELS, FEED_COST, MAX_SKILL_LV, SKILL_XP_BONUS, leve
 const ART = import.meta.env.BASE_URL + 'art/';
 const app = document.getElementById('app')!;
 const dict = new Dictionary();
-/** 보기 설정 창 */
+/** 보기 설정·QR 코드 창 */
 const dialog = document.createElement('dialog'); dialog.className = 'view-dialog'; document.body.append(dialog);
+dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 const state = loadState();
 const save = () => saveState(state);
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]!));
@@ -143,8 +144,11 @@ function frame(v: View) {
         <button class="hist-btn" data-hist="fwd" ${canFwd() ? '' : 'disabled'} aria-label="앞으로 가기" title="앞으로 가기">▶</button>
       </div>
       <a href="#" class="sign-board" aria-label="첫 화면으로">${img('sign.png', 'sign-art')}<span class="sign-title">베리의 숲 국어사전</span></a>
-      <button class="sound-toggle" aria-pressed="${state.sound}" aria-label="효과음 ${state.sound ? '끄기' : '켜기'}">${state.sound ? '🔔' : '🔕'}</button>
-      <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말">가</button>
+      <div class="tool-nav" aria-label="빠른 도구">
+        <button class="sound-toggle" aria-pressed="${state.sound}" aria-label="효과음 ${state.sound ? '끄기' : '켜기'}" title="효과음 ${state.sound ? '끄기' : '켜기'}">${state.sound ? '🔔' : '🔕'}</button>
+        <button class="view-toggle" aria-haspopup="dialog" aria-label="보기 설정: 글씨 크기, 고대비, 내 나라 말" title="보기 설정">가</button>
+        <button class="qr-toggle" aria-haspopup="dialog" aria-label="베리의 숲 국어사전 QR코드 띄우기" title="베리의 숲 국어사전 QR코드">QR</button>
+      </div>
     </header>
     <nav class="menu" aria-label="메뉴">${nav.map(([to, label, icon]) => `<a href="#${to}" class="menu-item${to === 'bbo' ? ' bbo-nav' : to === 'book' ? ' book-nav' : ''}${v.mode === (to || 'home') || (to === 'play' && v.mode.startsWith('play')) || (to === '' && ['word', 'browse', 'search'].includes(v.mode)) ? ' on' : ''}">${img(icon, 'menu-icon')}<span>${label}</span></a>`).join('')}</nav>
     <div class="chip-strip" aria-label="첫 자음으로 펼치기">${BASIC_CHO.map((c, i) => `<button class="tab${c === v.tab ? ' on' : ''}" style="--tab:${TAB_COLORS[i % 7]}" data-cho="${c}">${c}</button>`).join('')}</div>
@@ -161,6 +165,7 @@ function frame(v: View) {
   app.querySelectorAll<HTMLButtonElement>('[data-cho]').forEach(b => b.onclick = () => { chime(); location.hash = 'browse/' + b.dataset.cho; });
   app.querySelector<HTMLButtonElement>('.sound-toggle')!.onclick = () => { state.sound = !state.sound; save(); route(); };
   app.querySelector<HTMLButtonElement>('.view-toggle')!.onclick = () => viewPanel();
+  app.querySelector<HTMLButtonElement>('.qr-toggle')!.onclick = () => { chime('pop'); qrPanel(); };
   app.querySelector<HTMLButtonElement>('.install')?.addEventListener('click', install);
 }
 const searchBox = (value = '') => `<form class="search" role="search"><label class="sr" for="q">낱말 찾기</label><input id="q" name="q" autocomplete="off" enterkeyhint="search" placeholder="궁금한 낱말을 찾아보세요" value="${esc(value)}"><button aria-label="찾기">${img('ic-magnify.png', 'search-icon')}</button></form><div class="search-results" hidden></div>`;
@@ -681,58 +686,98 @@ const STANDARDS = [
     links: '높임말 바꾸기 놀이, 교과서 길 13차시 마무리(4단원 복습)',
   },
 ];
-function teacher() {
+type TeacherTab = 'guide' | 'words' | 'text' | 'class';
+const TEACHER_TABS: {id: TeacherTab; no: string; title: string; sub: string}[] = [
+  {id: 'guide', no: '01', title: '안내 · 성취기준', sub: '앱 설계 요약과 2022 성취기준 연계'},
+  {id: 'words', no: '02', title: '낱말 목록 보내기', sub: '이번 주 낱말로 찾기 놀이 QR 만들기'},
+  {id: 'text', no: '03', title: '읽기 글 보내기', sub: '교과서 문단으로 글 속 낱말 찾기'},
+  {id: 'class', no: '04', title: '40분 수업 · 오프라인', sub: '수업 흐름 예시와 기기 저장 안내'},
+];
+let teacherTab: TeacherTab = 'guide';
+function teacher(tab: TeacherTab = teacherTab) {
+  teacherTab = tab;
   const base = location.origin + location.pathname;
-  frame({mode: 'teacher', left: `<h2 class="page-title">선생님 안내 · 메뉴</h2>
-    <section class="t-card t-guide"><h3>선생님 안내사항</h3>
-      <ul class="t-notes">
-        <li><b>학생 화면 설계:</b> 아이들이 보는 화면에서는 성취기준 번호를 드러내지 않고, 놀이와 탐험 중심의 쉬운 안내로 구성했습니다.</li>
-        <li><b>어휘 수준과 안전성:</b> 국립국어원 한국어기초사전의 초등 어휘(1~4등급)와 교과서 낱말을 중심으로 구성하고 어른용 뜻·예문을 걸렀으며, 사전에 없는 낱말은 표준국어대사전 API로 보완합니다.</li>
-        <li><b>베리 보상·뽀짝이 성장:</b> 찾기 놀이·낱말 놀이·뜻 짐작·내 문장 짓기 활동으로 베리를 모아 뽀짝이를 꾸미고 레벨업할 수 있습니다.</li>
-        <li><b>개인정보 보호:</b> 낱말 목록과 글은 서버에 저장하지 않고 주소(URL)에만 담기며, 학생 기록은 각 기기 브라우저에만 남습니다.</li>
-      </ul>
-    </section>
-    <section class="t-card"><h3>① 낱말 목록으로 찾기 놀이</h3>
-    <p class="tip-text">배울 낱말을 한 줄에 하나씩 적으면, 아이들이 그 낱말로 찾기 놀이를 하는 주소가 만들어져요. ‘먹었어요’처럼 바뀐 모양을 적으면 기본형 바꾸기부터 시작해요.</p>
-    <label class="field">목록 이름<input id="list-title" maxlength="30" value="이번 주 낱말"></label>
-    <label class="field">낱말(최대 30개)<textarea id="list-words" rows="6" placeholder="다정하다&#10;씩씩하다&#10;먹었어요"></textarea></label>
-    <button class="big-button leaf" id="make-list">낱말 목록 주소 만들기</button><div class="share share-list" hidden></div></section>
-    <section class="t-card"><h3>② 글 보내기(글 속 낱말 찾기)</h3>
-    <p class="tip-text">교과서 문단이나 읽기 자료를 붙여 넣으면, 아이들이 그 글에서 모르는 낱말을 눌러 사전을 찾는 주소가 만들어져요(1,200자까지).</p>
-    <label class="field">글 제목<input id="text-title" maxlength="30" value="오늘 읽을 글"></label>
-    <label class="field">글<textarea id="text-body" rows="6" maxlength="1200" placeholder="여기에 글을 붙여 넣어 주세요."></textarea></label>
-    <button class="big-button cream" id="sample-text">예시 글 넣어 보기</button><button class="big-button leaf" id="make-text">글 주소 만들기</button><div class="share share-text" hidden></div></section>`,
-  right: `<section class="t-card std-map"><h3>2022 개정 교육과정 성취기준 연계</h3>
-      <p class="tip-text">초등 국어 3~4학년군 성취기준과 베리의 숲 국어사전 활동의 연계입니다.</p>
+  const right = tab === 'guide' ? `
+    <div class="t-panel-head"><span class="t-badge">01</span><h3>안내 · 성취기준 연계</h3></div>
+    <div class="t-summary-grid">
+      <div class="t-mini"><b>학생 화면 설계</b><p>성취기준 코드는 숨기고 놀이·탐험 중심으로 쉽게 구성했어요.</p></div>
+      <div class="t-mini"><b>초등 어휘 · 안전성</b><p>한국어기초사전 1~4등급을 거르고 표준국어대사전 API로 보완해요.</p></div>
+      <div class="t-mini"><b>베리 · 뽀짝이 성장</b><p>찾기·놀이·문장 짓기로 베리를 모아 뽀짝이를 꾸미고 키워요.</p></div>
+      <div class="t-mini"><b>개인정보 보호</b><p>서버 저장 없이 주소(URL)와 각 기기 브라우저에만 남겨요.</p></div>
+    </div>
+    <section class="t-card std-map">
+      <h4>2022 개정 교육과정 성취기준 연계 (국어 3~4학년군)</h4>
       <ul class="std-list">${STANDARDS.map(s => `<li><div class="std-top"><em class="code">${s.code}</em><strong>${esc(s.text)}</strong></div><p class="std-links"><b>연계 활동:</b> ${esc(s.links)}</p></li>`).join('')}</ul>
       <details class="std-unit"><summary>교과서 3-2 나 5단원(1~13차시) 성취기준 보기</summary>
         <ol class="std-unit-list">${UNIT5.map(l => `<li><b>${l.no}차시 · ${esc(l.title)}</b> <em class="code">${l.code}</em><span>${esc(l.book)}</span></li>`).join('')}</ol>
       </details>
-    </section>
-    <a class="big-button berry" href="#team">${img('ic-hunt.png', 'btn-icon')}모둠 사전 게임(전자칠판) ▸</a>
-    <a class="big-button leaf" href="#unit5">${img('ic-book.png', 'btn-icon')}교과서 길: 국어 3-2 나 5단원 13차시별 활동 ▸</a>
-    <section class="t-card lesson"><h3>40분 수업 흐름 예시</h3><ol>${LESSON.map(([t, what, to, code]) => `<li><b>${t}</b><span>${what} <em class="code">${code}</em></span><a href="${to}">열기 ▸</a></li>`).join('')}</ol></section>
-    <div class="check-list"><p class="tip-text">${img('bbo-read.png', 'hint-bbo')}낱말을 적으면 사전에 있는지 바로 살펴 드려요.</p></div>
-    ${offlineBox()}`});
-  wireOffline();
-  const area = app.querySelector<HTMLTextAreaElement>('#list-words')!, out = app.querySelector<HTMLDivElement>('.check-list')!;
-  const check = () => {
-    const words = [...new Set(area.value.split(/[\n,]+/).map(w => w.trim()).filter(Boolean))].slice(0, 30);
-    out.innerHTML = words.length ? `<ol class="page-words">${words.map(w => { const ok = dict.has(w), base = ok ? [] : dict.baseForms(w); return `<li><span class="row"><b>${esc(w)}</b>${ok ? '<span class="kind kind-leaf">사전에 있어요</span>' : base.length ? `<span class="kind kind-honey">기본형 ‘${esc(base[0])}’로 찾아요</span>` : '<span class="kind kind-berry">사전에 없어요</span>'}</span></li>`; }).join('')}</ol>` : '';
-    return words;
-  };
-  area.oninput = check;
-  app.querySelector<HTMLButtonElement>('#make-list')!.onclick = () => {
-    const words = check().filter(w => dict.has(w) || dict.baseForms(w).length);
-    if (!words.length) return toast('사전에서 찾을 수 있는 낱말을 적어 주세요.');
-    shareBox(app.querySelector<HTMLElement>('.share-list')!, base + '#list=' + encodeList(app.querySelector<HTMLInputElement>('#list-title')!.value || '선생님 낱말', words), '낱말 목록');
-  };
-  app.querySelector<HTMLButtonElement>('#sample-text')!.onclick = () => { app.querySelector<HTMLInputElement>('#text-title')!.value = SAMPLE.t; app.querySelector<HTMLTextAreaElement>('#text-body')!.value = SAMPLE.x; };
-  app.querySelector<HTMLButtonElement>('#make-text')!.onclick = () => {
-    const body = app.querySelector<HTMLTextAreaElement>('#text-body')!.value.trim();
-    if (body.length < 10) return toast('글을 조금 더 넣어 주세요.');
-    shareBox(app.querySelector<HTMLElement>('.share-text')!, base + '#read=' + encodeText(app.querySelector<HTMLInputElement>('#text-title')!.value.trim() || '선생님 글', body.slice(0, 1200)), '글');
-  };
+    </section>` : tab === 'words' ? `
+    <div class="t-panel-head"><span class="t-badge">02</span><h3>낱말 목록으로 찾기 놀이 만들기</h3></div>
+    <section class="t-card">
+      <p class="tip-text">배울 낱말을 한 줄에 하나씩 적으면 찾기 놀이 주소와 QR이 만들어져요. ‘먹었어요’처럼 바뀐 모양도 기본형 바꾸기부터 시작해요.</p>
+      <label class="field">목록 이름<input id="list-title" maxlength="30" value="이번 주 낱말"></label>
+      <label class="field">낱말 (최대 30개)<textarea id="list-words" rows="5" placeholder="다정하다&#10;씩씩하다&#10;먹었어요"></textarea></label>
+      <div class="check-list"><p class="t-check-empty">낱말을 적으면 사전에 있는지 바로 표시돼요.</p></div>
+      <button class="big-button leaf" id="make-list">낱말 목록 주소 · QR 만들기</button>
+      <div class="share share-list" hidden></div>
+    </section>` : tab === 'text' ? `
+    <div class="t-panel-head"><span class="t-badge">03</span><h3>읽기 글 보내기 (글 속 낱말 찾기)</h3></div>
+    <section class="t-card">
+      <p class="tip-text">교과서 문단이나 읽기 자료를 넣으면(1,200자 이내), 아이들이 모르는 낱말을 눌러 사전을 찾는 주소와 QR이 만들어져요.</p>
+      <label class="field">글 제목<input id="text-title" maxlength="30" value="오늘 읽을 글"></label>
+      <label class="field">글<textarea id="text-body" rows="6" maxlength="1200" placeholder="여기에 글을 붙여 넣어 주세요."></textarea></label>
+      <div class="t-btn-row"><button class="big-button cream" id="sample-text">예시 글 넣기</button><button class="big-button leaf" id="make-text">글 주소 · QR 만들기</button></div>
+      <div class="share share-text" hidden></div>
+    </section>` : `
+    <div class="t-panel-head"><span class="t-badge">04</span><h3>40분 수업 흐름 · 오프라인 준비</h3></div>
+    <section class="t-card lesson"><h4>40분 수업 흐름 예시</h4><ol>${LESSON.map(([t, what, to, code]) => `<li><b>${t}</b><span>${what} <em class="code">${code}</em></span><a href="${to}">열기 ▸</a></li>`).join('')}</ol></section>
+    ${offlineBox()}`;
+
+  frame({mode: 'teacher', left: `
+    <div class="guide-words"><span>${img('ic-leaf.png', 'leaf')}선생님 전용</span><span>교실 수업 도우미${img('ic-leaf.png', 'leaf flip')}</span></div>
+    <h2 class="page-title">선생님 안내 · 메뉴</h2>
+    <p class="t-lead">교실에서 바로 띄울 도구와 수업 준비 메뉴를 한눈에 정리했어요.</p>
+    <p class="t-sec-label">교실 바로 쓰기</p>
+    <div class="t-quick">
+      <button class="t-qbtn q-honey" data-open-qr><b>큰 QR 띄우기</b><span>학생 바로 입장</span></button>
+      <a class="t-qbtn q-berry" href="#team"><b>모둠 사전 게임</b><span>전자칠판 진행</span></a>
+      <a class="t-qbtn q-leaf" href="#unit5"><b>교과서 5단원</b><span>1~13차시 길</span></a>
+    </div>
+    <p class="t-sec-label">수업 준비 · 안내 메뉴</p>
+    <nav class="t-menu" aria-label="선생님 메뉴 선택">${TEACHER_TABS.map(m => `<button class="t-mbtn${m.id === tab ? ' on' : ''}" data-t-tab="${m.id}" aria-pressed="${m.id === tab}"><span class="t-mno">${m.no}</span><span class="t-mcopy"><b>${m.title}</b><small>${m.sub}</small></span><span class="t-marr" aria-hidden="true">▸</span></button>`).join('')}</nav>`,
+  right});
+
+  app.querySelector<HTMLButtonElement>('[data-open-qr]')?.addEventListener('click', () => { chime('pop'); qrPanel('home'); });
+  app.querySelectorAll<HTMLButtonElement>('[data-t-tab]').forEach(b => b.onclick = () => {
+    chime('pop');
+    teacher(b.dataset.tTab as TeacherTab);
+    if (narrow()) app.querySelector('.page-right')?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  });
+  if (tab === 'class') wireOffline();
+  if (tab === 'words') {
+    const area = app.querySelector<HTMLTextAreaElement>('#list-words')!, out = app.querySelector<HTMLDivElement>('.check-list')!;
+    const check = () => {
+      const words = [...new Set(area.value.split(/[\n,]+/).map(w => w.trim()).filter(Boolean))].slice(0, 30);
+      out.innerHTML = words.length
+        ? `<div class="t-chips">${words.map(w => { const ok = dict.has(w), bf = ok ? [] : dict.baseForms(w); return `<span class="t-chip ${ok ? 'ok' : bf.length ? 'base' : 'miss'}"><b>${esc(w)}</b><em>${ok ? '사전 있음' : bf.length ? `기본형 ‘${esc(bf[0])}’` : '사전에 없음'}</em></span>`; }).join('')}</div>`
+        : '<p class="t-check-empty">낱말을 적으면 사전에 있는지 바로 표시돼요.</p>';
+      return words;
+    };
+    area.oninput = check;
+    app.querySelector<HTMLButtonElement>('#make-list')!.onclick = () => {
+      const words = check().filter(w => dict.has(w) || dict.baseForms(w).length);
+      if (!words.length) return toast('사전에서 찾을 수 있는 낱말을 적어 주세요.');
+      shareBox(app.querySelector<HTMLElement>('.share-list')!, base + '#list=' + encodeList(app.querySelector<HTMLInputElement>('#list-title')!.value || '선생님 낱말', words), '낱말 목록');
+    };
+  }
+  if (tab === 'text') {
+    app.querySelector<HTMLButtonElement>('#sample-text')!.onclick = () => { app.querySelector<HTMLInputElement>('#text-title')!.value = SAMPLE.t; app.querySelector<HTMLTextAreaElement>('#text-body')!.value = SAMPLE.x; };
+    app.querySelector<HTMLButtonElement>('#make-text')!.onclick = () => {
+      const body = app.querySelector<HTMLTextAreaElement>('#text-body')!.value.trim();
+      if (body.length < 10) return toast('글을 조금 더 넣어 주세요.');
+      shareBox(app.querySelector<HTMLElement>('.share-text')!, base + '#read=' + encodeText(app.querySelector<HTMLInputElement>('#text-title')!.value.trim() || '선생님 글', body.slice(0, 1200)), '글');
+    };
+  }
 }
 
 // ── 놀이터: 낱말 분류 · 사전 차례 · 짝 찾기 · 높임말 ──
@@ -981,6 +1026,50 @@ function viewPanel() {
   dialog.querySelectorAll<HTMLButtonElement>('[data-contrast]').forEach(b => b.onclick = e => { e.preventDefault(); state.contrast = b.dataset.contrast === '1'; set(); });
   dialog.querySelectorAll<HTMLButtonElement>('[data-lang]').forEach(b => b.onclick = e => { e.preventDefault(); state.lang = b.dataset.lang!; set(); });
   dialog.onclose = () => route();
+  if (!dialog.open) dialog.showModal();
+}
+function qrPanel(mode: 'home' | 'here' = 'home') {
+  const homeUrl = location.origin + location.pathname;
+  const hash = location.hash && location.hash !== '#' ? location.hash : '';
+  const hereUrl = homeUrl + hash;
+  const hasHere = Boolean(hash);
+  const active: 'home' | 'here' = hasHere ? mode : 'home';
+  const url = active === 'here' ? hereUrl : homeUrl;
+  let svg = '';
+  for (const ec of ['M', 'L'] as const) {
+    try { const qr = qrcode(0, ec); qr.addData(url); qr.make(); svg = qr.createSvgTag({cellSize: 8, margin: 3, scalable: true}); break; } catch { /* 다음 단계 시도 */ }
+  }
+  dialog.innerHTML = `<form method="dialog" class="view-panel qr-panel">
+    <h2 class="page-title">베리의 숲 국어사전 QR</h2>
+    <p class="qr-desc">${active === 'here' ? '지금 보고 있는 화면으로 바로 들어오는 QR코드예요.' : '카메라로 비추면 바로 베리의 숲 국어사전으로 들어와요!'}</p>
+    ${hasHere ? `<div class="qr-tabs" role="tablist" aria-label="QR 주소 선택">
+      <button type="button" class="view-opt${active === 'home' ? ' on' : ''}" data-qr-mode="home" aria-pressed="${active === 'home'}">첫 화면 QR</button>
+      <button type="button" class="view-opt${active === 'here' ? ' on' : ''}" data-qr-mode="here" aria-pressed="${active === 'here'}">지금 화면 QR</button>
+    </div>` : ''}
+    ${svg ? `<div class="qr-big" role="img" aria-label="베리의 숲 국어사전 QR코드">${svg}</div>` : `<p class="tip-text">지금 화면 주소가 길어서 QR코드에 다 담지 못했어요. 아래 ‘주소 복사하기’나 ‘첫 화면 QR’을 이용해 주세요.</p>`}
+    <input class="qr-url" readonly value="${esc(url)}" aria-label="사전 주소">
+    <div class="qr-actions">
+      <button type="button" class="big-button honey" data-qr-copy>주소 복사하기</button>
+      <button class="big-button leaf" value="close">닫기</button>
+    </div>
+  </form>`;
+  dialog.querySelectorAll<HTMLButtonElement>('[data-qr-mode]').forEach(b => b.onclick = () => {
+    chime('pop');
+    qrPanel(b.dataset.qrMode as 'home' | 'here');
+  });
+  const urlInput = dialog.querySelector<HTMLInputElement>('.qr-url')!;
+  urlInput.onclick = () => urlInput.select();
+  dialog.querySelector<HTMLButtonElement>('[data-qr-copy]')!.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      chime('ok');
+      toast('주소를 복사했어요!', 'ok');
+    } catch {
+      urlInput.select();
+      toast('주소를 길게 눌러 복사해 주세요.');
+    }
+  };
+  dialog.onclose = null;
   if (!dialog.open) dialog.showModal();
 }
 
