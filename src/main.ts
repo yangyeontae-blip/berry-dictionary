@@ -927,6 +927,8 @@ async function bookView(pg = bookAt) {
     else { chime('no'); shake(b); toast(`이건 ‘${bare(dict.rows[k].w)}’예요. 쪽 위의 길잡이 낱말을 보고 넘겨 봐요.`); }
   });
   app.querySelector<HTMLButtonElement>('[data-open-next]')?.addEventListener('click', () => { const gg = openGame!; if (gg.i + 1 < gg.targets.length) { gg.i++; gg.opened = false; gg.found = false; bookView(Math.floor(bookPages() / 2)); } else openDone(); });
+  book.querySelectorAll<HTMLElement>('.page').forEach(p => p.scrollTo(0, 0));
+  window.scrollTo(0, 0);
   if (!g) history.replaceState(null, '', '#book/' + (bookAt + 1));
 }
 function edge(pg: number, last: number, thick: number) {
@@ -1214,8 +1216,8 @@ async function route() {
   if (h.startsWith('read=')) return readPage(h.slice(5));
   if (h === 'unit5') return unit5Page();
   if (h.startsWith('unit5/')) return unit5Page(h.slice(6));
-  if (h === 'book') return bookView();
-  if (h.startsWith('book/')) { if (!openGame) return bookView(+h.slice(5) - 1); return; }
+  if (h === 'book') { if (openGame) { openGame = null; bookAt = 0; } return bookView(); }
+  if (h.startsWith('book/')) { openGame = null; return bookView(+h.slice(5) - 1); }
   if (h === 'team') { team = null; return teamSetup(); }
   if (h === 'chart') return chartPage();
   if (h === 'stories') return storiesPage();
@@ -1227,7 +1229,19 @@ async function route() {
 }
 applyView();
 app.innerHTML = `<div class="loading">${img('bbo-read.png', 'loading-bbo')}<p>사전을 펼치는 중…</p></div>`;
-dict.load().then(() => { window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#hunt')) hunt = location.hash.startsWith('#list=') ? hunt : null; route(); }); route(); })
+dict.load().then(() => {
+  window.addEventListener('hashchange', () => {
+    if (!location.hash.startsWith('#hunt')) hunt = location.hash.startsWith('#list=') ? hunt : null;
+    if (!location.hash.startsWith('#play/open') && openGame) { openGame = null; bookAt = 0; }
+    window.scrollTo(0, 0);
+    route();
+  });
+  matchMedia('(max-width: 980px)').addEventListener('change', () => {
+    const mode = app.querySelector('.scene')?.getAttribute('data-mode');
+    if (mode === 'book' || mode === 'play-open') bookView(bookAt);
+  });
+  route();
+})
   .catch(() => { app.innerHTML = `<div class="loading">${img('bbo-sleep.png', 'loading-bbo')}<p>사전을 펼치지 못했어요. 인터넷을 확인하고 새로고침해 주세요.</p></div>`; });
 
 declare global { interface Window { __dict?: Dictionary } }
