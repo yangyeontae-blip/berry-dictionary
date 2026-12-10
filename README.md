@@ -1,4 +1,4 @@
-[배포 주소](https://berry-dictionary.vercel.app) · [수정 체크리스트](CHECKLIST.md)
+[배포 주소](https://yeontae.com/dict) · [수정 체크리스트](CHECKLIST.md)
 
 # 베리의 숲 국어사전 🍓
 
